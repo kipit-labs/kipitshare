@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -45,6 +46,10 @@ type Config struct {
 	// SecretKey (KIPITSHARE_SECRET_KEY) seals the authenticator apps' keys in the database; without it, no one can turn
 	// an authenticator app on (passkeys still serve as a second factor).
 	SecretKey string
+	// ScanInterval is how often the library is scanned for dropped files.
+	ScanInterval time.Duration
+	// ChunkMax is the most bytes a resumable upload's PATCH carries: under a proxy's cap on request bodies.
+	ChunkMax int64
 	// Version is the running build (set by main, not the environment).
 	Version string
 }
@@ -81,6 +86,12 @@ func Load() (Config, error) {
 		SecretKey:        env("KIPITSHARE_SECRET_KEY", ""),
 	}
 	var err error
+	if c.ScanInterval, err = time.ParseDuration(env("KIPITSHARE_SCAN_INTERVAL", "5s")); err != nil || c.ScanInterval <= 0 {
+		return c, errors.New("KIPITSHARE_SCAN_INTERVAL must be a duration such as 5s")
+	}
+	if c.ChunkMax, err = strconv.ParseInt(env("KIPITSHARE_CHUNK_MAX", strconv.Itoa(50<<20)), 10, 64); err != nil || c.ChunkMax < 1<<20 {
+		return c, errors.New("KIPITSHARE_CHUNK_MAX must be a number of bytes, at least 1048576")
+	}
 	if c.SMTPPort, err = strconv.Atoi(env("KIPITSHARE_SMTP_PORT", "587")); err != nil {
 		return c, errors.New("KIPITSHARE_SMTP_PORT must be a number")
 	}
