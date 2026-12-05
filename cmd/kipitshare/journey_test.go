@@ -35,6 +35,8 @@ type testApp struct {
 	sync func(context.Context) error
 	// publicURL serves the public listener of split mode: the recipients' routes only.
 	publicURL string
+	// dir is the data directory: the database, the library and the incoming area.
+	dir string
 }
 
 // newTestApp serves wire() on a fresh database.
@@ -46,32 +48,35 @@ func newTestApp(t *testing.T) *testApp {
 // newTestAppWith is newTestApp with set changing the config.
 func newTestAppWith(t *testing.T, set func(*config.Config)) *testApp {
 	t.Helper()
-	st, err := sqlite.Open(context.Background(), filepath.Join(t.TempDir(), "kipitshare.db"))
+	dir := t.TempDir()
+	st, err := sqlite.Open(context.Background(), filepath.Join(dir, "kipitshare.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return serveStore(t, st, set)
+	return serveStore(t, st, dir, set)
 }
 
 // restarted serves a's database again, with set changing the config.
 func (a *testApp) restarted(t *testing.T, set func(*config.Config)) *testApp {
 	t.Helper()
-	return serveStore(t, a.st, set)
+	return serveStore(t, a.st, a.dir, set)
 }
 
-func serveStore(t *testing.T, st *sqlite.Store, set func(*config.Config)) *testApp {
+func serveStore(t *testing.T, st *sqlite.Store, dir string, set func(*config.Config)) *testApp {
 	t.Helper()
-	cfg := config.Config{SetupToken: setupToken, AppURL: "http://kipitshare.test", SecretKey: "journey secret key"}
+	cfg := config.Config{SetupToken: setupToken, AppURL: "http://kipitshare.test", SecretKey: "journey secret key", DataDir: dir,
+		ScanInterval: time.Hour, ChunkMax: 1 << 20}
 	set(&cfg)
 	w, err := wire(t.Context(), cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = w.close() })
 	srv, pub := httptest.NewServer(w.both), httptest.NewServer(w.public)
 	t.Cleanup(srv.Close)
 	t.Cleanup(pub.Close)
-	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync, publicURL: pub.URL}
+	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync, publicURL: pub.URL, dir: dir}
 }
 
 // client is one browser: it keeps its session cookie.

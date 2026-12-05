@@ -68,6 +68,16 @@ var ownRoutes = map[string]access{
 	"GET /api/auth/oidc/start":    public,
 	"GET /api/auth/oidc/callback": public,
 	"POST /api/kipitid/poke":      public,
+
+	"GET /api/v1/files":           member,
+	"POST /api/v1/files":          member,
+	"DELETE /api/v1/files/{id}":   member,
+	"OPTIONS /api/v1/uploads":     member,
+	"GET /api/v1/uploads":         member,
+	"POST /api/v1/uploads":        member,
+	"HEAD /api/v1/uploads/{id}":   member,
+	"PATCH /api/v1/uploads/{id}":  member,
+	"DELETE /api/v1/uploads/{id}": member,
 }
 
 func path(pattern string) string {
@@ -93,7 +103,8 @@ func TestRoutesRefuseWhoMayNotCallThem(t *testing.T) {
 		}
 		t.Run(route, func(t *testing.T) {
 			r := anon.do(method, path(pattern), "{}", nil)
-			signedOut := r.status == http.StatusUnauthorized && r.code() == "signed_out"
+			// a HEAD answer has no body to carry the code
+			signedOut := r.status == http.StatusUnauthorized && (method == http.MethodHead || r.code() == "signed_out")
 			if signedOut != (who == member || who == admin) {
 				t.Errorf("signed out: %d %s", r.status, r)
 			}
@@ -156,7 +167,7 @@ func TestSplitModePublicListener(t *testing.T) {
 	for _, route := range routes {
 		method, pattern, _ := strings.Cut(route, " ")
 		r := pub.do(method, path(pattern), "{}", nil)
-		if r.status != http.StatusNotFound || !bytes.Equal(r.body, unknown.body) {
+		if r.status != http.StatusNotFound || (method != http.MethodHead && !bytes.Equal(r.body, unknown.body)) {
 			t.Errorf("%s on the public listener: %d %s", route, r.status, r)
 		}
 	}

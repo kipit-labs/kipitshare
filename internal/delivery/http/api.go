@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/kipit-labs/kipitshare/internal/config"
 	"github.com/kipit-labs/kipitshare/internal/domain"
+	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 )
 
@@ -27,6 +29,9 @@ type Services struct {
 	// Accounts is the accounts module's service; Users kipitshare's own of the accounts.
 	Accounts *accounts.Service[domain.User]
 	Users    *users.Service
+	// Library keeps the files and the uploads; ChunkMax is the most a tus PATCH carries.
+	Library  *library.Service
+	ChunkMax int64
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
@@ -58,6 +63,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 		mux.HandleFunc("POST "+client.PokePath, s.Poke)
 	}
 	a.mountAccounts(mux, s)
+	a.mountLibrary(mux, s.Library, s.ChunkMax)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "no such endpoint", nil)
 	})
@@ -80,8 +86,8 @@ func (a *API) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "not found", nil)
 	case domain.IsKind(err, domain.ErrConflict):
 		writeError(w, http.StatusConflict, accountshttp.CodeConflict, "already exists", nil)
-	case errors.Is(err, context.Canceled):
-		// The client went away (a reload, a closed tab): nobody reads the answer.
+	case errors.Is(err, context.Canceled), errors.Is(err, io.ErrUnexpectedEOF):
+		// The client went away (a reload, a closed tab, a body cut short): nobody reads the answer.
 		a.log.Debug("request canceled", "err", err)
 		w.WriteHeader(499)
 	default:
@@ -105,6 +111,10 @@ func status(kind error) int {
 		return http.StatusTooManyRequests
 	case domain.IsKind(kind, domain.ErrUnavailable):
 		return http.StatusServiceUnavailable
+	case domain.IsKind(kind, domain.ErrTooLarge):
+		return http.StatusRequestEntityTooLarge
+	case domain.IsKind(kind, domain.ErrNoSpace):
+		return http.StatusInsufficientStorage
 	default:
 		return http.StatusBadRequest
 	}
