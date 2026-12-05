@@ -256,3 +256,35 @@ func TestEndingAndDeleting(t *testing.T) {
 		t.Errorf("events left: %+v", left)
 	}
 }
+
+// Every change fails whole when the database does: nothing half written, the error returned.
+func TestSharesStoreFailures(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	addFile(t, s, "F")
+	addShare(t, s, domain.Share{ID: "sh", FileID: "F"})
+	_ = s.Close()
+	for name, err := range map[string]error{
+		"add":       s.AddShare(ctx, domain.Share{ID: "x", FileID: "F", ExpiresAt: t0, CreatedAt: t0}),
+		"end":       s.EndShare(ctx, "sh", domain.EndRevoked, t0),
+		"expire":    s.EndExpired(ctx, t0),
+		"session":   s.AddDownloadSession(ctx, domain.DownloadSession{ID: "d", ShareID: "sh"}),
+		"touch":     s.TouchDownloadSession(ctx, "d", t0, t0),
+		"forget":    s.Forget(ctx, t0, t0),
+		"delete":    s.DeleteFile(ctx, "F", t0),
+		"missing":   s.SetMissing(ctx, "F", &t0),
+		"addFile":   s.AddFile(ctx, domain.File{ID: "G", Path: "g", CreatedAt: t0}),
+		"listFiles": func() error { _, err := s.ListFiles(ctx); return err }(),
+		"list":      func() error { _, err := s.ListShares(ctx); return err }(),
+		"fail":      func() error { _, err := s.FailPassword(ctx, "sh", "", t0); return err }(),
+		"count":     func() error { _, err := s.CountDownload(ctx, "d", "", t0); return err }(),
+		"toDelete":  func() error { _, err := s.FilesToDelete(ctx, t0); return err }(),
+		"active":    func() error { _, err := s.ActiveShares(ctx, t0, t0); return err }(),
+		"events":    func() error { _, err := s.ListEvents(ctx, "", 1); return err }(),
+		"get":       func() error { _, err := s.DownloadSession(ctx, "sh", "h", t0); return err }(),
+	} {
+		if err == nil || domain.IsKind(err, domain.ErrNotFound) {
+			t.Errorf("%s on a closed database: %v", name, err)
+		}
+	}
+}
