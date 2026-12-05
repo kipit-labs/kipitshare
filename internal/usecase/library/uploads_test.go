@@ -28,7 +28,7 @@ func TestPutAllOrNothing(t *testing.T) {
 	if f, _ = s.Put(ctx(), "a.mp4", 2, strings.NewReader("hi")); f.Path != "a (2).mp4" {
 		t.Errorf("a taken name: %q", f.Path)
 	}
-	if _, err := s.Put(ctx(), ".env", 1, strings.NewReader("x")); err != ErrInvalidName {
+	if _, err := s.Put(ctx(), ".env", 1, strings.NewReader("x")); !errors.Is(err, ErrInvalidName) {
 		t.Errorf("hidden name: %v", err)
 	}
 }
@@ -37,10 +37,10 @@ func TestPutAllOrNothing(t *testing.T) {
 func TestNoSpace(t *testing.T) {
 	s, _, v, _ := newService(t)
 	v.free = reserve + 5
-	if _, err := s.Put(ctx(), "a.mp4", 6, strings.NewReader("abcdef")); err != ErrNoSpace {
+	if _, err := s.Put(ctx(), "a.mp4", 6, strings.NewReader("abcdef")); !errors.Is(err, ErrNoSpace) {
 		t.Errorf("Put over the room: %v", err)
 	}
-	if _, err := s.CreateUpload(ctx(), "me", "a.mp4", 6); err != ErrNoSpace {
+	if _, err := s.CreateUpload(ctx(), "me", "a.mp4", 6); !errors.Is(err, ErrNoSpace) {
 		t.Errorf("CreateUpload over the room: %v", err)
 	}
 	v.free, v.full = 100<<30, 3
@@ -70,7 +70,7 @@ func TestUploadResumes(t *testing.T) {
 		t.Errorf("offset = %d", got.Offset)
 	}
 	_, _, err = s.Patch(ctx(), "me", u.ID, 0, strings.NewReader("xxxx"))
-	if e, ok := err.(*domain.Error); !ok || e.Code != "offset_mismatch" || e.Params["offset"] != int64(4) {
+	if e := (*domain.Error)(nil); !errors.As(err, &e) || e.Code != "offset_mismatch" || e.Params["offset"] != int64(4) {
 		t.Fatalf("PATCH at a stale offset: %v", err)
 	}
 	if list, _ := s.Uploads(ctx(), "me"); len(list) != 1 || list[0].Offset != 4 {
@@ -103,7 +103,7 @@ func TestUploadOwnerBusyTerminate(t *testing.T) {
 	done := make(chan error)
 	go func() { _, _, err := s.Patch(ctx(), "me", u.ID, 0, pr); done <- err }()
 	_, _ = pw.Write([]byte("ab")) // the first PATCH is writing
-	if _, _, err := s.Patch(ctx(), "me", u.ID, 2, strings.NewReader("cd")); err != ErrBusy {
+	if _, _, err := s.Patch(ctx(), "me", u.ID, 2, strings.NewReader("cd")); !errors.Is(err, ErrBusy) {
 		t.Errorf("second PATCH: %v", err)
 	}
 	_ = pw.Close()
@@ -117,7 +117,7 @@ func TestUploadOwnerBusyTerminate(t *testing.T) {
 		t.Errorf("incoming after terminate: %v", ids)
 	}
 	for _, bad := range []string{"", "a/b"} {
-		if _, err := s.CreateUpload(ctx(), "me", bad, 1); err != ErrInvalidName {
+		if _, err := s.CreateUpload(ctx(), "me", bad, 1); !errors.Is(err, ErrInvalidName) {
 			t.Errorf("CreateUpload(%q): %v", bad, err)
 		}
 	}
