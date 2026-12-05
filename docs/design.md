@@ -171,7 +171,9 @@ web/
 - **Two bundles.** `vite.config.ts` builds the admin app into `web/dist/admin`; `vite.download.config.ts` builds the
   download page into `web/dist/download` with base `/d/`, so its assets are `/d/assets/*`. The public listener embeds
   and serves the download bundle only: the admin app's code never reaches a stranger. The download bundle stays under
-  100 KB gzipped (React, a few kipitidy parts, i18next with its two small catalogs), checked in CI.
+  100 KB gzipped (React, the kit's button styles and input, a plain table of words in place of i18next), checked in
+  CI. Its CSS holds only the classes of `web/download` and of the kit parts it uses (`@source not` in its
+  `index.css`): `theme.css` sources every kit component, 25 KB gzipped on its own.
 - **Paths:** the library is opened once as an `os.Root`; every open, stat, rename and remove goes through it, so `..`,
   absolute paths and symlinks pointing outside are refused by the standard library, not by our own checks. Stored
   paths are relative with `/`, checked with `filepath.IsLocal`. A symlink pointing inside the library is a file like
@@ -230,9 +232,9 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `settings` | key, value | instance values made on first start |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
-| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` NULL for no password; `max_downloads` NULL for unlimited |
+| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` `''` for no password; `max_downloads` NULL for unlimited |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
-| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days |
+| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended; written by the store in the transaction of the change it records |
 | `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at, revoked_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; one scope in v1 (files and shares), so no scope column yet |
 
 A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
@@ -247,10 +249,10 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/d/{id}` | the download page; `404` with the same page when the share isn't active |
+| GET | `/d/{id}` | the download page; `404` with the same page when the share isn't active (a share ended by its limit is still found for a live session of it) |
 | GET | `/d/{id}/info` | `{name, size, downloadsLeft, expiresAt, password, unlocked}`; `404 not_found` for unknown, ended, locked or missing |
-| POST | `/d/{id}/unlock` | `{password}`; sets the session cookie (`Path=/d/{id}`, HttpOnly, Secure on HTTPS, SameSite=Strict, 6 h); `401 wrong_password`, `429 rate_limited` with `retry_after`, `404 not_found` |
-| GET HEAD | `/d/{id}/file` | the file to a live session (Range, If-Range, ETag); `303` to `/d/{id}` otherwise |
+| POST | `/d/{id}/unlock` | `{password}` (no body for no password); `204`, and the session cookie `kipitshare_download` (`Path=/d/{id}`, HttpOnly, Secure when `KIPITSHARE_PUBLIC_URL` is https, SameSite=Strict, `Max-Age` 48 h; the server ends it 6 h after its last request); a live cookie of the share gets its own session back; `401 wrong_password`, `429 rate_limited` with `retry_after` (and `Retry-After`), `503 busy`, `404 not_found` |
+| GET HEAD | `/d/{id}/file` | the file to a live session (Range, If-Range, ETag `"{size hex}-{mtime ns hex}"`, `Content-Type: application/octet-stream`, `Content-Disposition` with the file's name); `303` to `/d/{id}` otherwise; `404 not_found` when the share stopped; `503 busy` |
 | GET | `/d/assets/*` | the download bundle |
 | GET | `/healthz` | `200` once the database is open |
 
@@ -258,8 +260,8 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, mtime, origin, createdAt, missingAt?}` (`shares` comes with shares); a body cut short leaves nothing |
-| GET | `/api/v1/files` | every file not deleted, missing ones flagged |
+| POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, mtime, origin, createdAt, missingAt?}` (`shares`: 0, a new file has none); a body cut short leaves nothing |
+| GET | `/api/v1/files` | every file not deleted, missing ones flagged; `shares` is how many of its shares haven't ended |
 | DELETE | `/api/v1/files/{id}` | deletes the file from the volume and ends its shares; `204` |
 | OPTIONS | `/api/v1/uploads` | tus discovery: `Tus-Version: 1.0.0`, `Tus-Extension: creation,termination`, `Tus-Max-Size` (free space) |
 | POST | `/api/v1/uploads` | tus creation: `Upload-Length`, `Upload-Metadata: filename <base64>` → `201`, `Location: /api/v1/uploads/{id}` |
@@ -267,9 +269,9 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | PATCH | `/api/v1/uploads/{id}` | `Content-Type: application/offset+octet-stream`, `Upload-Offset`; a body of at most `KIPITSHARE_CHUNK_MAX` (`413 chunk_too_large`); `409 offset_mismatch`, or `409 upload_busy` while another PATCH on it runs; `204` with the new offset; the last one also answers `Kipitshare-File: {id}` |
 | DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
 | GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
-| POST | `/api/v1/shares` | `{fileId, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201 {id, url}` |
-| GET | `/api/v1/shares?state=active\|ended\|all` | shares with state, downloads, file, end date |
-| DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204` |
+| POST | `/api/v1/shares` | `{fileId, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
+| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, file {id, path, size, origin, missingAt?}}`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
+| DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
 | GET | `/api/v1/status` | `{activeShares, files, bytes}` (see Rules of the domain) |
 | GET | `/api/v1/activity?before=` | admin session only: 50 events a page |
 | GET POST DELETE | `/api/v1/tokens[/{id}]` | admin session only: list, create (`{name}` → the token once), revoke |
@@ -284,8 +286,8 @@ Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (w
 - **One 404 for the public:** an unknown, ended, locked or missing share gives the same status and body on every
   public route; the IP limiter runs before the share is looked up, so a `429` says nothing about a share either.
   There is no listing, no search, and nothing on the public listener but `/d/*`.
-- **Wrong passwords:** 5 a minute per IP across shares, and 5 a minute per share, in memory (`rate_limited`,
-  `retry_after`). Each failure adds to the share's `failed_attempts`; at 20 the share locks (`locked_at`): every
+- **Wrong passwords:** 5 a minute per IP across shares (an IPv6 client's whole /64; an unlock of an unknown share
+  counts as one), and 5 a minute per share, in memory (`rate_limited`, `retry_after`). Each failure adds to the share's `failed_attempts`; at 20 the share locks (`locked_at`): every
   public route answers the 404, an event says so, and the admin shows it. A right password doesn't reset the count.
   Unlocking waits for later: revoke and make a new share.
 - **Hashing:** argon2id with 7 MiB, 5 passes, 1 lane (OWASP's lowest-memory profile), at share creation and unlock.
@@ -297,13 +299,16 @@ Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (w
 - **Counting:** a session counts once (`counted_at`), when a response that ends at the last byte was written to the
   end. When `downloads` reaches `max_downloads` the share ends (`limit`) in the same transaction. The limit is checked
   at unlock, not reserved: a share can end above its limit by the sessions already open when it was reached (two
-  people unlocking a `1` share at the same minute both get the file). See Open questions.
+  people unlocking a `1` share at the same minute both get the file). See Open questions. A multipart answer (several
+  ranges in one request) never counts: download managers ask one range a request. HEAD never counts.
 - **What ends a share, and what it stops:** limit reached: no new unlock, open sessions finish and resume. Expired
   or revoked: no new request, whatever the session; a response already being sent finishes. File deleted or missing:
   the next request is the 404.
 - **Deleting files:** a file goes when no share of it is active, no session on it is live, and the share that ended
   last had "delete file". Another share still active or still downloading keeps it. Deleting from the admin or the
-  API removes it at once.
+  API removes it at once. The sweeper runs at start-up and every minute: it ends the shares past their end (`ended_at`
+  is their end date, not the sweep's), deletes the files so left, and forgets expired sessions and events over 90
+  days.
 - **`activeShares`** counts active shares plus ended ones whose sessions served a request in the last 15 minutes, so
   the control panel doesn't scale the app down under a download that is resuming. `files` and `bytes` are the
   library's (not deleted, not missing).
