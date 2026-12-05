@@ -27,6 +27,7 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
+	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 )
 
@@ -35,12 +36,41 @@ func newAPI(t *testing.T) *API {
 	return newAPIWith(t, func(*config.Config) {})
 }
 
-// wired are a test API's store and accounts service, for the helpers making accounts without the routes.
+// wired are a test API's store and accounts service, for the helpers making accounts without the routes; its shares,
+// on clock, and the public routes.
 type wired struct {
-	st  *sqlite.Store
-	acc *accounts.Service[domain.User]
-	lib *library.Service
+	st    *sqlite.Store
+	acc   *accounts.Service[domain.User]
+	lib   *library.Service
+	sh    *shares.Service
+	clock *testClock
+	pub   http.Handler
+	dir   string // the volume's: the library is dir/library
 }
+
+// testClock is a clock tests move.
+type testClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *testClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *testClock) add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
+// plainHasher stands for argon2id, which takes long under the race detector.
+type plainHasher struct{}
+
+func (plainHasher) Hash(p string) (string, error) { return "plain:" + p, nil }
+func (plainHasher) Verify(h, p string) bool       { return h == "plain:"+p }
 
 var apis sync.Map // *API → wired
 
@@ -52,7 +82,7 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	cfg := config.Config{SetupToken: "setup", AppURL: "http://example.com"}
+	cfg := config.Config{SetupToken: "setup", AppURL: "http://example.com", PublicURL: "https://get.example.com"}
 	set(&cfg)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	pk, err := passkeys.New(cfg.AppURL)
@@ -70,14 +100,26 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 		t.Fatal(err)
 	}
 	t.Cleanup(acc.Wait)
-	vol, err := files.Open(t.TempDir())
+	dir := t.TempDir()
+	vol, err := files.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = vol.Close() })
 	lib := library.NewService(st, vol, domain.SystemClock{}, log)
-	a := New(Services{Accounts: acc, Users: users.NewService(st, false), Library: lib, ChunkMax: 1 << 20}, cfg, log)
-	apis.Store(a, wired{st, acc, lib})
+	clock := &testClock{t: time.Now().UTC().Truncate(time.Second)}
+	sh := shares.NewService(st, lib, vol, plainHasher{}, clock, log, cfg.PublicURL)
+	a := New(Services{Accounts: acc, Users: users.NewService(st, false), Library: lib, ChunkMax: 1 << 20, Shares: sh}, cfg, log)
+	pub, p := http.NewServeMux(), NewPublic(sh, true, log)
+	p.Mount(pub, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p.Found(r) {
+			_, _ = io.WriteString(w, "the page")
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, "the page")
+	}))
+	apis.Store(a, wired{st, acc, lib, sh, clock, pub, dir})
 	return a
 }
 

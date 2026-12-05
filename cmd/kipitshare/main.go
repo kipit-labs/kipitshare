@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/smtp"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
+	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 	"github.com/kipit-labs/kipitshare/web"
 )
@@ -126,6 +128,8 @@ type wired struct {
 	close func() error
 	// scan looks at the library now, as the scan every KIPITSHARE_SCAN_INTERVAL does.
 	scan func(context.Context) error
+	// sweep ends the shares past their end and deletes what they leave, as the sweep every minute does.
+	sweep func(context.Context) error
 }
 
 // connect is kipitid's sync, when cfg's provider is kipitid: the puller the accounts module's links go through.
@@ -242,9 +246,15 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	go lib.Run(ctx, cfg.ScanInterval)
+	sh := shares.NewService(st, lib, vol, security.Argon2{}, clock, log, cfg.PublicURL)
+	if err := sh.Sweep(ctx); err != nil {
+		_ = vol.Close()
+		return wired{}, err
+	}
+	go sh.Run(ctx, time.Minute)
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
-		Library: lib, ChunkMax: cfg.ChunkMax}
-	app := wired{wait: acc.Wait, close: vol.Close, scan: lib.Scan}
+		Library: lib, ChunkMax: cfg.ChunkMax, Shares: sh}
+	app := wired{wait: acc.Wait, close: vol.Close, scan: lib.Scan, sweep: sh.Sweep}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
 		app.sync = func(ctx context.Context) error {
@@ -266,7 +276,8 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	// Each listener has its own mux: a route of the other one isn't refused there, it doesn't exist (404).
 	public := http.NewServeMux()
 	public.HandleFunc("GET /healthz", healthz)
-	public.Handle("/d/", web.Download())
+	pub := httpdelivery.NewPublic(sh, strings.HasPrefix(cfg.PublicURL, "https://"), log)
+	pub.Mount(public, web.Download(pub.Found))
 	admin := http.NewServeMux()
 	admin.HandleFunc("GET /healthz", healthz)
 	admin.Handle("/api/", httpdelivery.New(services, cfg, log))

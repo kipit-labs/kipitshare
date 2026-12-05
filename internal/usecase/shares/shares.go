@@ -1,0 +1,198 @@
+// Package shares makes links to library files and serves them to recipients: passwords, download sessions, counting,
+// the limits that keep guessing and crowds out, and the sweeper that ends shares and deletes their files.
+package shares
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/kipit-labs/kipitshare/internal/domain"
+	"github.com/kipit-labs/kipitshare/internal/ids"
+	"github.com/kipit-labs/kipitshare/internal/usecase/library"
+)
+
+const (
+	// maxLife is the furthest a share may end.
+	maxLife = 365 * 24 * time.Hour
+	// maxPassword is the longest password, in bytes.
+	maxPassword = 256
+	// keepEvents is how long the activity log keeps an event.
+	keepEvents = 90 * 24 * time.Hour
+)
+
+var (
+	ErrInvalidShare = domain.Coded(domain.ErrInvalid, "invalid_share", "a share needs a file of the library, an end "+
+		"within a year, at least one download, a password of at most 256 bytes and a display name of at most 255")
+	ErrWrongPassword = domain.Coded(domain.ErrUnauthorized, "wrong_password", "wrong password")
+	ErrRateLimited   = domain.Coded(domain.ErrLimited, "rate_limited", "too many wrong passwords: try again in a minute")
+	ErrBusy          = domain.Coded(domain.ErrUnavailable, "busy", "too many requests at once: try again shortly")
+)
+
+// invalid is ErrInvalidShare naming field.
+func invalid(field string) error {
+	e := *ErrInvalidShare
+	e.Params = map[string]any{"field": field}
+	return &e
+}
+
+type Service struct {
+	repo   domain.ShareRepository
+	lib    *library.Service
+	open   domain.Opener
+	hasher domain.PasswordHasher
+	clock  domain.Clock
+	log    *slog.Logger
+
+	hashing       *gate
+	byIP, byShare *limiter
+	serving       *slots
+	publicURL     string
+}
+
+func NewService(repo domain.ShareRepository, lib *library.Service, open domain.Opener, hasher domain.PasswordHasher,
+	clock domain.Clock, log *slog.Logger, publicURL string) *Service {
+	return &Service{repo: repo, lib: lib, open: open, hasher: hasher, clock: clock, log: log, publicURL: publicURL,
+		hashing: newGate(8), byIP: newLimiter(5, time.Minute), byShare: newLimiter(5, time.Minute), serving: newSlots(16, 128)}
+}
+
+// URL is share id's link.
+func (s *Service) URL(id string) string { return s.publicURL + "/d/" + id }
+
+// New is what a new share asks for.
+type New struct {
+	FileID          string     `json:"fileId"`
+	Password        string     `json:"password"`     // "" for none
+	MaxDownloads    *int       `json:"maxDownloads"` // nil for unlimited
+	ExpiresAt       *time.Time `json:"expiresAt"`
+	ExpiresIn       *int64     `json:"expiresIn"`       // seconds; one of ExpiresAt and ExpiresIn
+	DeleteFileOnEnd *bool      `json:"deleteFileOnEnd"` // nil for the default: an upload's yes, a drop's no
+	DisplayName     string     `json:"displayName"`
+}
+
+// Create makes a share of a library file by owner.
+func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share, error) {
+	now := s.clock.Now()
+	end, err := ends(n, now)
+	switch {
+	case err != nil:
+		return domain.Share{}, err
+	case n.MaxDownloads != nil && *n.MaxDownloads < 1:
+		return domain.Share{}, invalid("maxDownloads")
+	case len(n.Password) > maxPassword:
+		return domain.Share{}, invalid("password")
+	case len(n.DisplayName) > 255 || !utf8.ValidString(n.DisplayName) ||
+		strings.ContainsFunc(n.DisplayName, func(r rune) bool { return r < 0x20 || r == 0x7f }):
+		return domain.Share{}, invalid("displayName")
+	}
+	f, err := s.lib.Get(ctx, n.FileID)
+	switch {
+	case domain.IsKind(err, domain.ErrNotFound) || err == nil && f.MissingAt != nil:
+		return domain.Share{}, invalid("fileId")
+	case err != nil:
+		return domain.Share{}, err
+	}
+	sh := domain.Share{ID: ids.Secret(16), FileID: f.ID, CreatedBy: owner, DisplayName: strings.TrimSpace(n.DisplayName),
+		MaxDownloads: n.MaxDownloads, ExpiresAt: end, DeleteFileOnEnd: f.Origin == domain.OriginUpload, CreatedAt: now, File: f}
+	if n.DeleteFileOnEnd != nil {
+		sh.DeleteFileOnEnd = *n.DeleteFileOnEnd
+	}
+	if n.Password != "" {
+		if err := s.hashing.do(ctx, func() { sh.PasswordHash, err = s.hasher.Hash(n.Password) }); err != nil {
+			return domain.Share{}, err
+		}
+		if err != nil {
+			return domain.Share{}, err
+		}
+	}
+	return sh, s.repo.AddShare(ctx, sh)
+}
+
+// ends is when a new share ends: one of its end date and its life, after now and within a year.
+func ends(n New, now time.Time) (time.Time, error) {
+	var end time.Time
+	switch {
+	case (n.ExpiresAt == nil) == (n.ExpiresIn == nil):
+		return end, invalid("expiresAt")
+	case n.ExpiresAt != nil:
+		end = n.ExpiresAt.UTC()
+	case *n.ExpiresIn > 0 && *n.ExpiresIn <= int64(maxLife/time.Second):
+		end = now.Add(time.Duration(*n.ExpiresIn) * time.Second)
+	default:
+		return end, invalid("expiresIn")
+	}
+	if !end.After(now) || end.After(now.Add(maxLife)) {
+		return end, invalid("expiresAt")
+	}
+	return end.Truncate(time.Microsecond), nil
+}
+
+// Filter picks shares by state: active ones (not ended: active, locked or missing their file), ended ones, or all.
+type Filter string
+
+const (
+	FilterActive Filter = "active"
+	FilterEnded  Filter = "ended"
+	FilterAll    Filter = "all"
+)
+
+// List is the shares of filter, newest first.
+func (s *Service) List(ctx context.Context, filter Filter) ([]domain.Share, error) {
+	list, err := s.repo.ListShares(ctx)
+	if err != nil || filter == FilterAll {
+		return list, err
+	}
+	now, out := s.clock.Now(), []domain.Share{}
+	for _, sh := range list {
+		if (sh.State(now) == domain.StateEnded) == (filter == FilterEnded) {
+			out = append(out, sh)
+		}
+	}
+	return out, nil
+}
+
+// Now is the time the shares' states are read at.
+func (s *Service) Now() time.Time { return s.clock.Now() }
+
+// Revoke ends a share: its sessions stop at their next request.
+func (s *Service) Revoke(ctx context.Context, id string) error {
+	return s.repo.EndShare(ctx, id, domain.EndRevoked, s.clock.Now())
+}
+
+// Sweep ends the shares past their end date, deletes the files they leave to delete, and forgets the expired
+// sessions and the old events.
+func (s *Service) Sweep(ctx context.Context) error {
+	now := s.clock.Now()
+	if err := s.repo.EndExpired(ctx, now); err != nil {
+		return err
+	}
+	files, err := s.repo.FilesToDelete(ctx, now)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		if err := s.lib.Delete(ctx, f.ID); err != nil && !domain.IsKind(err, domain.ErrNotFound) {
+			return err
+		}
+	}
+	return s.repo.Forget(ctx, now, now.Add(-keepEvents))
+}
+
+// Run sweeps every interval until ctx ends.
+func (s *Service) Run(ctx context.Context, interval time.Duration) {
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := s.Sweep(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				s.log.Warn("shares sweep", "err", err)
+			}
+		}
+	}
+}

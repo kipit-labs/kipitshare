@@ -83,6 +83,10 @@
     "offset_mismatch": "The upload got out of step with the server. Retry to resume it.",
     "upload_busy": "This upload is already being sent from another tab or device.",
     "chunk_too_large": "A part of the upload was larger than the server accepts.",
-    "wrong_content_type": "The upload was sent in a form the server doesn't accept."
+    "wrong_content_type": "The upload was sent in a form the server doesn't accept.",
+    "invalid_share": "This share can't be made as asked: check the file, the end date, the downloads and the password.",
+    "wrong_password": "Wrong password.",
+    "rate_limited": "Too many tries. Wait a minute, then try again.",
+    "busy": "The server is busy. Try again in a moment."
   }
 }

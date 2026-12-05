@@ -17,6 +17,7 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/config"
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
+	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 )
 
@@ -32,6 +33,7 @@ type Services struct {
 	// Library keeps the files and the uploads; ChunkMax is the most a tus PATCH carries.
 	Library  *library.Service
 	ChunkMax int64
+	Shares   *shares.Service
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
@@ -64,6 +66,7 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	}
 	a.mountAccounts(mux, s)
 	a.mountLibrary(mux, s.Library, s.ChunkMax)
+	a.mountShares(mux, s.Shares)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "no such endpoint", nil)
 	})
@@ -73,7 +76,10 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }
 
-func (a *API) fail(w http.ResponseWriter, err error) {
+func (a *API) fail(w http.ResponseWriter, err error) { fail(a.log, w, err) }
+
+// fail answers err: a coded error with its status and code, a kind of failure with the accounts module's code.
+func fail(log *slog.Logger, w http.ResponseWriter, err error) {
 	var ce *domain.Error
 	switch {
 	case errors.As(err, &ce):
@@ -88,10 +94,10 @@ func (a *API) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, accountshttp.CodeConflict, "already exists", nil)
 	case errors.Is(err, context.Canceled), errors.Is(err, io.ErrUnexpectedEOF):
 		// The client went away (a reload, a closed tab, a body cut short): nobody reads the answer.
-		a.log.Debug("request canceled", "err", err)
+		log.Debug("request canceled", "err", err)
 		w.WriteHeader(499)
 	default:
-		a.log.Error("request failed", "err", err)
+		log.Error("request failed", "err", err)
 		writeError(w, http.StatusInternalServerError, accountshttp.CodeInternal, "internal error", nil)
 	}
 }

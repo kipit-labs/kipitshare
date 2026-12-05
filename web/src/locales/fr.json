@@ -85,6 +85,10 @@
     "offset_mismatch": "L'envoi s'est désynchronisé du serveur. Réessayez pour le reprendre.",
     "upload_busy": "Ce fichier est déjà en cours d'envoi depuis un autre onglet ou appareil.",
     "chunk_too_large": "Une partie de l'envoi dépassait la taille acceptée par le serveur.",
-    "wrong_content_type": "L'envoi est arrivé sous une forme que le serveur n'accepte pas."
+    "wrong_content_type": "L'envoi est arrivé sous une forme que le serveur n'accepte pas.",
+    "invalid_share": "Ce partage ne peut pas être créé ainsi : vérifiez le fichier, la date de fin, les téléchargements et le mot de passe.",
+    "wrong_password": "Mot de passe incorrect.",
+    "rate_limited": "Trop d'essais. Attendez une minute, puis réessayez.",
+    "busy": "Le serveur est occupé. Réessayez dans un instant."
   }
 }
