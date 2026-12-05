@@ -121,6 +121,8 @@ export const mainNav = (page: Page) => page.getByRole("navigation", { name: "Mai
 
 /** Opens a page from the nav: its tab, or on phones the More sheet for the pages without one. True through the sheet. */
 export async function navTo(page: Page, name: string): Promise<boolean> {
+  // The nav first: isVisible doesn't wait, and a page still loading has none yet.
+  await expect(mainNav(page).getByRole("link", { name: "Library", exact: true })).toBeVisible();
   const link = mainNav(page).getByRole("link", { name, exact: true });
   if (await link.isVisible()) {
     await link.click();
