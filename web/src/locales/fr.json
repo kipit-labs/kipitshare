@@ -1,0 +1,47 @@
+{
+  "common": {
+    "retry": "Réessayer"
+  },
+  "nav": {
+    "main": "Principal",
+    "skip": "Aller au contenu",
+    "more": "Plus",
+    "library": "Bibliothèque",
+    "shares": "Partages",
+    "activity": "Activité",
+    "tokens": "Jetons d'API",
+    "accounts": "Comptes",
+    "settings": "Compte",
+    "admin": "Membres et invitations"
+  },
+  "library": {
+    "title": "Bibliothèque",
+    "description": "Les fichiers à partager : envoyés ici, ou copiés dans /data/library sur le volume.",
+    "empty": "Aucun fichier pour l'instant",
+    "emptyDescription": "Les fichiers envoyés et déposés apparaîtront ici."
+  },
+  "shares": {
+    "title": "Partages",
+    "description": "Chaque partage est un lien vers un fichier, avec son mot de passe, ses téléchargements et sa date de fin.",
+    "empty": "Aucun partage pour l'instant",
+    "emptyDescription": "Partagez un fichier de la bibliothèque pour envoyer un lien."
+  },
+  "activity": {
+    "title": "Activité",
+    "description": "Téléchargements, partages terminés, mauvais mots de passe, fichiers qui arrivent et qui partent.",
+    "empty": "Rien pour l'instant",
+    "emptyDescription": "Ce qui arrive aux fichiers et aux partages sera listé ici."
+  },
+  "tokens": {
+    "title": "Jetons d'API",
+    "description": "Les jetons permettent à des scripts d'envoyer des fichiers et de créer des partages, sans accès aux comptes.",
+    "empty": "Aucun jeton pour l'instant",
+    "emptyDescription": "Créez-en un pour un script qui envoie des fichiers ou crée des partages."
+  },
+  "errors": {
+    "generic": "Une erreur s'est produite",
+    "network": "Serveur injoignable. Vérifiez votre connexion.",
+    "invalid_language": "Choisissez l'anglais ou le français.",
+    "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas."
+  }
+}

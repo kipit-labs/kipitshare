@@ -1,0 +1,47 @@
+{
+  "common": {
+    "retry": "Retry"
+  },
+  "nav": {
+    "main": "Main",
+    "skip": "Skip to content",
+    "more": "More",
+    "library": "Library",
+    "shares": "Shares",
+    "activity": "Activity",
+    "tokens": "API tokens",
+    "accounts": "Accounts",
+    "settings": "Account",
+    "admin": "Members and invites"
+  },
+  "library": {
+    "title": "Library",
+    "description": "The files that can be shared: uploaded here, or copied into /data/library on the volume.",
+    "empty": "No files yet",
+    "emptyDescription": "Uploads and dropped files will show here."
+  },
+  "shares": {
+    "title": "Shares",
+    "description": "Each share is a link to one file, with its own password, downloads and end date.",
+    "empty": "No shares yet",
+    "emptyDescription": "Share a file from the library to send someone a link."
+  },
+  "activity": {
+    "title": "Activity",
+    "description": "Downloads, shares ending, wrong passwords and files coming and going.",
+    "empty": "Nothing happened yet",
+    "emptyDescription": "What happens to files and shares will be listed here."
+  },
+  "tokens": {
+    "title": "API tokens",
+    "description": "Tokens let scripts upload files and make shares, without access to accounts.",
+    "empty": "No tokens yet",
+    "emptyDescription": "Create one for a script that uploads files or makes shares."
+  },
+  "errors": {
+    "generic": "Something went wrong",
+    "network": "Can't reach the server. Check your connection.",
+    "invalid_language": "Choose English or French.",
+    "profile_at_provider": "Your name and language are managed at your sign-in provider: change them there."
+  }
+}
