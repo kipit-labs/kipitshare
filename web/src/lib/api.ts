@@ -17,20 +17,23 @@ export class ApiError extends Error {
   }
 }
 
+/** The ApiError a failed response carries. */
+export async function apiError(res: Response): Promise<ApiError> {
+  let body: { error?: string; code?: string; params?: Record<string, string | number> } = {};
+  try {
+    body = await res.json();
+  } catch {
+    // Non-JSON error body.
+  }
+  return new ApiError(res.status, body.error ?? res.statusText, body.code, body.params);
+}
+
 /** A request to the API, path under /api; a failure throws ApiError. */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body) headers.set("Content-Type", "application/json");
   const res = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
-  if (!res.ok) {
-    let body: { error?: string; code?: string; params?: Record<string, string | number> } = {};
-    try {
-      body = await res.json();
-    } catch {
-      // Non-JSON error body.
-    }
-    throw new ApiError(res.status, body.error ?? res.statusText, body.code, body.params);
-  }
+  if (!res.ok) throw await apiError(res);
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
@@ -44,6 +47,24 @@ export type User = Account;
  * kipitid. */
 export type AuthState = AccountsState<User> & { oidc?: string; account?: string };
 
+/** A file of the library; path is relative to it, folders included. */
+export type LibraryFile = {
+  id: string;
+  path: string;
+  size: number;
+  mtime: string;
+  origin: "upload" | "drop";
+  createdAt: string;
+  missingAt?: string;
+};
+
+/** A resumable upload of the signed-in user's, not whole yet. */
+export type PendingUpload = { id: string; name: string; length: number; offset: number; createdAt: string; updatedAt: string };
+
 export const api = {
   authState: () => request<AuthState>("/auth/state"),
+  files: () => request<LibraryFile[]>("/v1/files"),
+  deleteFile: (id: string) => request<void>(`/v1/files/${id}`, { method: "DELETE" }),
+  uploads: () => request<PendingUpload[]>("/v1/uploads"),
+  cancelUpload: (id: string) => request<void>(`/v1/uploads/${id}`, { method: "DELETE" }),
 };
