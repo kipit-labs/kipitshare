@@ -23,6 +23,7 @@ type File struct {
 	Origin    Origin     `json:"origin"`
 	CreatedAt time.Time  `json:"createdAt"`
 	MissingAt *time.Time `json:"missingAt,omitempty"` // gone from the volume since; nil while it is there
+	Shares    int        `json:"shares"`              // its shares not ended, in ListFiles only
 }
 
 // Upload is a resumable (tus) upload under way: its bytes are in the volume's incoming area under its ID. Offset is
