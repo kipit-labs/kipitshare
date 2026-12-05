@@ -1,0 +1,14 @@
+/bin/
+/data/
+.env
+node_modules/
+web/dist/
+*.local
+.DS_Store
+*.tsbuildinfo
+cover.out
+web/.vitest/json/output.json
+web/e2e-auth/
+web/e2e-data/
+web/test-results/
+web/playwright-report/
