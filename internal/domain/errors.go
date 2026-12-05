@@ -28,6 +28,10 @@ var (
 	ErrLimited      = newKind("too many attempts", accounts.ErrLimited)
 	// ErrUnavailable is the server too busy for it now: try again shortly.
 	ErrUnavailable = newKind("unavailable")
+	// ErrTooLarge is a request body over what the route takes.
+	ErrTooLarge = newKind("too large")
+	// ErrNoSpace is the volume without the room a file needs.
+	ErrNoSpace = newKind("insufficient storage")
 )
 
 // IsKind is errors.Is(err, k) that also takes the accounts module's own errors of kind k, which don't know kipitshare's.
