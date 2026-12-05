@@ -1,0 +1,83 @@
+// Package web embeds the two built React apps: the admin app (web/dist/admin) and the download page
+// (web/dist/download, served under /d/).
+package web
+
+import (
+	"embed"
+	"io/fs"
+	"net/http"
+	"strings"
+)
+
+//go:embed all:dist
+var distFS embed.FS
+
+func sub(dir string) fs.FS {
+	f, err := fs.Sub(distFS, "dist/"+dir)
+	if err != nil {
+		panic(err)
+	}
+	return f
+}
+
+// Handler serves the admin app's assets and falls back to its index.html for its routes.
+func Handler() http.Handler {
+	dist := sub("admin")
+	files := http.FileServerFS(dist)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/")
+		if p != "" {
+			if _, err := fs.Stat(dist, p); err == nil {
+				cache(w, p)
+				files.ServeHTTP(w, r)
+				return
+			}
+		}
+		if strings.HasPrefix(p, "assets/") { // another release's file: index.html under its name would be cached for good
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = "/"
+		files.ServeHTTP(w, r2)
+	})
+}
+
+// Download serves the download page under /d/: its assets, and its index.html for a share's link, answered 404.
+// shortcut: every link is 404 until shares exist (phase 3), which then pick the status.
+func Download() http.Handler {
+	dist := sub("download")
+	files := http.FileServerFS(dist)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/d/")
+		if strings.HasPrefix(p, "assets/") {
+			if _, err := fs.Stat(dist, p); err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			cache(w, p)
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/" + p
+			files.ServeHTTP(w, r2)
+			return
+		}
+		page, err := fs.ReadFile(dist, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write(page)
+	})
+}
+
+func cache(w http.ResponseWriter, p string) {
+	if strings.HasPrefix(p, "assets/") { // Vite hashes these file names
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else { // icons: same names across releases, so checked each time
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+}

@@ -1,0 +1,34 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+// The admin app's routes get its index.html; a file of another release under /assets is missing, not the app.
+func TestHandler(t *testing.T) {
+	for path, want := range map[string]int{"/": http.StatusOK, "/shares": http.StatusOK, "/assets/index-gone.js": http.StatusNotFound} {
+		rec := httptest.NewRecorder()
+		Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("%s: %d, want %d", path, rec.Code, want)
+		}
+	}
+}
+
+// A share's link gets the download page with a 404 (no shares yet); a missing asset is a plain 404.
+func TestDownload(t *testing.T) {
+	for path, want := range map[string]int{"/d/q9Xc2LmA0vT7hKpR3sWbYe": http.StatusNotFound, "/d/assets/index-gone.js": http.StatusNotFound} {
+		rec := httptest.NewRecorder()
+		Download().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("%s: %d, want %d", path, rec.Code, want)
+		}
+	}
+	rec := httptest.NewRecorder()
+	Download().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/d/abc", nil))
+	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" || rec.Body.Len() == 0 {
+		t.Errorf("link page: %q, %d bytes", ct, rec.Body.Len())
+	}
+}
