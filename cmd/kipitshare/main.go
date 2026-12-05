@@ -22,11 +22,13 @@ import (
 	httpdelivery "github.com/kipit-labs/kipitshare/internal/delivery/http"
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/ids"
+	"github.com/kipit-labs/kipitshare/internal/infrastructure/files"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/kipitid"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/passkeys"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/smtp"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
+	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 	"github.com/kipit-labs/kipitshare/web"
 )
@@ -71,6 +73,7 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	defer app.close()
 	servers := []*http.Server{server(ctx, cfg.Addr, app.both)}
 	serves := []string{"all"}
 	if cfg.AdminAddr != "" {
@@ -119,6 +122,8 @@ type wired struct {
 	wait func()
 	// sync pulls kipitid's changes now, nil when not connected to it.
 	sync func(context.Context) error
+	// close lets go of the volume, once nothing serves anymore.
+	close func() error
 }
 
 // connect is kipitid's sync, when cfg's provider is kipitid: the puller the accounts module's links go through.
@@ -224,8 +229,20 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	if err := acc.InitAuth(ctx); err != nil {
 		return wired{}, err
 	}
-	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil}
-	app := wired{wait: acc.Wait}
+	vol, err := files.Open(cfg.DataDir)
+	if err != nil {
+		return wired{}, err
+	}
+	lib := library.NewService(st, vol, domain.SystemClock{}, log)
+	// Start-up does this much and no more: drop what a crash left in the incoming area, list the library.
+	if err := errors.Join(lib.Sweep(ctx), lib.Scan(ctx)); err != nil {
+		_ = vol.Close()
+		return wired{}, err
+	}
+	go lib.Run(ctx, cfg.ScanInterval)
+	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
+		Library: lib, ChunkMax: cfg.ChunkMax}
+	app := wired{wait: acc.Wait, close: vol.Close}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
 		app.sync = func(ctx context.Context) error {

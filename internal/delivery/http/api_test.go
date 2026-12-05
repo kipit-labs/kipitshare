@@ -22,9 +22,11 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/config"
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/ids"
+	"github.com/kipit-labs/kipitshare/internal/infrastructure/files"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/passkeys"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
+	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 )
 
@@ -37,6 +39,7 @@ func newAPI(t *testing.T) *API {
 type wired struct {
 	st  *sqlite.Store
 	acc *accounts.Service[domain.User]
+	lib *library.Service
 }
 
 var apis sync.Map // *API → wired
@@ -67,8 +70,14 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 		t.Fatal(err)
 	}
 	t.Cleanup(acc.Wait)
-	a := New(Services{Accounts: acc, Users: users.NewService(st, false)}, cfg, log)
-	apis.Store(a, wired{st, acc})
+	vol, err := files.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = vol.Close() })
+	lib := library.NewService(st, vol, domain.SystemClock{}, log)
+	a := New(Services{Accounts: acc, Users: users.NewService(st, false), Library: lib, ChunkMax: 1 << 20}, cfg, log)
+	apis.Store(a, wired{st, acc, lib})
 	return a
 }
 

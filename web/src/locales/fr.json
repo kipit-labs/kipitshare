@@ -42,6 +42,12 @@
     "generic": "Une erreur s'est produite",
     "network": "Serveur injoignable. Vérifiez votre connexion.",
     "invalid_language": "Choisissez l'anglais ou le français.",
-    "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas."
+    "profile_at_provider": "Votre nom et votre langue sont gérés chez votre fournisseur de connexion : modifiez-les là-bas.",
+    "invalid_name": "Ce nom de fichier n'est pas accepté : pas de barre oblique, et il ne peut pas commencer par un point.",
+    "insufficient_storage": "Il ne reste pas assez de place sur le serveur pour ce fichier.",
+    "offset_mismatch": "L'envoi s'est désynchronisé du serveur. Réessayez pour le reprendre.",
+    "upload_busy": "Ce fichier est déjà en cours d'envoi depuis un autre onglet ou appareil.",
+    "chunk_too_large": "Une partie de l'envoi dépassait la taille acceptée par le serveur.",
+    "wrong_content_type": "L'envoi est arrivé sous une forme que le serveur n'accepte pas."
   }
 }
