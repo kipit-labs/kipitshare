@@ -46,7 +46,9 @@ phone-first card that stays a card on a desktop.
   Upload button, and on a desktop a drop zone over the whole page. Uploads in progress sit above the table: name,
   progress, speed, time left, pause, resume, cancel. The picker, the drop zones and the upload rows are kipitidy's
   `FilePicker` and `UploadRow` (see Build order), the transport (tus) is kipitshare's. Reloaded mid-upload, the page lists the unfinished ones and asks
-  to pick the same file again (a browser can't reopen a file by itself), then resumes from the server's offset.
+  to pick the same file again (a browser can't reopen a file by itself), then resumes from the server's offset. The
+  page knows a file again by name, size and last-modified time (kept in `localStorage` with its upload's URL), else
+  by name and size against `GET /api/v1/uploads`.
   Deleting a file with active shares says how many end with it.
 - **New share** (dialog, from a file's Share action or from Shares) — the file (preselected, else a searchable
   list), display name (the file name as placeholder), password (a switch, on by default; a Generate button: 4 words
@@ -70,7 +72,12 @@ phone-first card that stays a card on a desktop.
   the file is renamed into the library only once its last byte is written and synced, so a broken upload never shows
   up as a file. Each `PATCH` carries at most `KIPITSHARE_CHUNK_MAX` (50 MiB by default, under Cloudflare's 100 MB
   body cap); the browser client is our own ~80 lines of `fetch` over `Blob.slice`, retrying a chunk with backoff
-  after asking the server its offset.
+  after asking the server its offset. `HEAD` gives the chunk size too (`Kipitshare-Chunk-Max`), so the client follows
+  the server's setting. The offset is the size of the incoming file on disk, after `fsync`: it is never stored, so a
+  crash can't leave the row and the bytes disagreeing.
+- **Into the library:** a whole upload is hard-linked to its name, then its incoming name removed: a link never
+  replaces a file, so a drop that took the name at the same moment keeps it and the upload takes the next free one.
+  On a filesystem without hard links, a check then a rename.
 - **Upload, scripts:** `POST /api/v1/files?name=…` streams the body to `.incoming`, no size limit, then renames it
   into the library. A request cut short leaves nothing.
 - **Names:** an upload's name is a base name (no `/`, no leading `.`, no control characters, at most 255 bytes,
@@ -87,7 +94,8 @@ phone-first card that stays a card on a desktop.
   last write.
 - **Missing:** a listed file gone from the volume is marked missing on the next scan: its shares show "File missing"
   and their links answer the public 404. If a file with the same path and size comes back, it is the same file
-  again. Nothing crashes on a file vanishing mid-download: the open handle keeps serving it, the next request 404s.
+  again; one of another size at that path stays unlisted until the missing file is deleted. A listed file rewritten in
+  place keeps the size it was listed with (both noted as `shortcut:` in the scan). Nothing crashes on a file vanishing mid-download: the open handle keeps serving it, the next request 404s.
 - **Delete** (admin or API): removes the file from the volume, uploaded or dropped, and ends its shares
   (`file_deleted`).
 
@@ -221,7 +229,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `users`, `sessions`, `invites`, `passkeys`, `password_resets`, … | as kipitchat | the accounts module's tables |
 | `settings` | key, value | instance values made on first start |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
-| `uploads` | id, user_id (or token_id), name, length, offset, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}`; gone once renamed into the library or swept |
+| `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
 | `shares` | id (22 chars), file_id, created_by, display_name, password_hash, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` NULL for no password; `max_downloads` NULL for unlimited |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
 | `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days |
@@ -250,12 +258,12 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, origin, createdAt, shares}` |
+| POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, mtime, origin, createdAt, missingAt?}` (`shares` comes with shares); a body cut short leaves nothing |
 | GET | `/api/v1/files` | every file not deleted, missing ones flagged |
 | DELETE | `/api/v1/files/{id}` | deletes the file from the volume and ends its shares; `204` |
 | OPTIONS | `/api/v1/uploads` | tus discovery: `Tus-Version: 1.0.0`, `Tus-Extension: creation,termination`, `Tus-Max-Size` (free space) |
 | POST | `/api/v1/uploads` | tus creation: `Upload-Length`, `Upload-Metadata: filename <base64>` → `201`, `Location: /api/v1/uploads/{id}` |
-| HEAD | `/api/v1/uploads/{id}` | `Upload-Offset`, `Upload-Length` |
+| HEAD | `/api/v1/uploads/{id}` | `Upload-Offset`, `Upload-Length`, and `Kipitshare-Chunk-Max`: the most a PATCH may carry |
 | PATCH | `/api/v1/uploads/{id}` | `Content-Type: application/offset+octet-stream`, `Upload-Offset`; a body of at most `KIPITSHARE_CHUNK_MAX` (`413 chunk_too_large`); `409 offset_mismatch`, or `409 upload_busy` while another PATCH on it runs; `204` with the new offset; the last one also answers `Kipitshare-File: {id}` |
 | DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
 | GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
