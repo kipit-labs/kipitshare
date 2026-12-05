@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -37,6 +38,27 @@ type testApp struct {
 	publicURL string
 	// dir is the data directory: the database, the library and the incoming area.
 	dir string
+	// clock is the app's time, moved on by the tests; scan looks at the library now.
+	clock *fakeClock
+	scan  func(context.Context) error
+}
+
+// fakeClock is a domain.Clock the tests move on.
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
 }
 
 // newTestApp serves wire() on a fresh database.
@@ -54,21 +76,21 @@ func newTestAppWith(t *testing.T, set func(*config.Config)) *testApp {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return serveStore(t, st, dir, set)
+	return serveStore(t, st, dir, &fakeClock{now: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}, set)
 }
 
 // restarted serves a's database again, with set changing the config.
 func (a *testApp) restarted(t *testing.T, set func(*config.Config)) *testApp {
 	t.Helper()
-	return serveStore(t, a.st, a.dir, set)
+	return serveStore(t, a.st, a.dir, a.clock, set)
 }
 
-func serveStore(t *testing.T, st *sqlite.Store, dir string, set func(*config.Config)) *testApp {
+func serveStore(t *testing.T, st *sqlite.Store, dir string, clock *fakeClock, set func(*config.Config)) *testApp {
 	t.Helper()
 	cfg := config.Config{SetupToken: setupToken, AppURL: "http://kipitshare.test", SecretKey: "journey secret key", DataDir: dir,
 		ScanInterval: time.Hour, ChunkMax: 1 << 20}
 	set(&cfg)
-	w, err := wire(t.Context(), cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w, err := wire(t.Context(), cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)), clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +98,7 @@ func serveStore(t *testing.T, st *sqlite.Store, dir string, set func(*config.Con
 	srv, pub := httptest.NewServer(w.both), httptest.NewServer(w.public)
 	t.Cleanup(srv.Close)
 	t.Cleanup(pub.Close)
-	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync, publicURL: pub.URL, dir: dir}
+	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync, publicURL: pub.URL, dir: dir, clock: clock, scan: w.scan}
 }
 
 // client is one browser: it keeps its session cookie.
