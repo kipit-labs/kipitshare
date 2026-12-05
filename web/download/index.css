@@ -1,5 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source(".");
 @import "@kipit-labs/kipitidy/theme.css";
+
+/* The page's 100 KB budget: classes from this folder and the two kit parts it uses only. theme.css sources every kit
+   component (25 KB of CSS gzipped); `not` drops that, the two lines after it take back what the page needs. */
+@source not "../node_modules";
+@source "../node_modules/@kipit-labs/kipitidy/dist/button.js";
+@source "../node_modules/@kipit-labs/kipitidy/dist/input.js";
 
 /* The admin app's sky primary (src/index.css), without the accounts pages' styles. */
 :root {
