@@ -14,9 +14,10 @@ import { App } from "./App";
 import { ApiError } from "./lib/api";
 import { errorMessage } from "./lib/errors";
 import { AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
-import { Activity, KeyRound, Library, Share2 } from "lucide-react";
+import { Activity, KeyRound, Share2 } from "lucide-react";
 
 import { Layout } from "./features/layout/Layout";
+import { LibraryPage } from "./features/library/Library";
 import { Me } from "./features/me/Me";
 import { Soon } from "./features/pages/Soon";
 
@@ -55,7 +56,7 @@ const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          { index: true, element: <Soon page="library" icon={Library} /> },
+          { index: true, element: <LibraryPage /> },
           { path: "shares", element: <Soon page="shares" icon={Share2} /> },
           { path: "activity", element: <Soon page="activity" icon={Activity} /> },
           { path: "tokens", element: <Soon page="tokens" icon={KeyRound} /> },
