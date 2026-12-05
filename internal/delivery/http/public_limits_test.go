@@ -3,6 +3,7 @@ package http
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -252,5 +254,74 @@ func TestDownloadHeap(t *testing.T) {
 	}
 	if n := getShare(t, a, sh.ID).Downloads; n != 1 {
 		t.Errorf("downloads: %d", n)
+	}
+}
+
+// A session serves 16 requests at once, past which busy tells the client to come back; a file gone from the disk
+// before the scan sees it is the 404; a body that isn't JSON, or a password past 256 bytes, is refused.
+func TestFileLimits(t *testing.T) {
+	a := newAPI(t)
+	w := env(a)
+	ctx := context.Background()
+	f := putFile(t, a, "a.txt", "aaaa")
+	sh := newShare(t, a, f.ID, func(n *shares.New) { n.Password = "pw" })
+	rc := newRecipient(a, "198.51.100.7")
+	tok := rc.unlock(sh.ID, "pw").Result().Cookies()[0].Value
+	var held []*shares.Download
+	for range 16 {
+		d, err := w.sh.Open(ctx, sh.ID, tok)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, d)
+	}
+	if r := rc.get("/d/"+sh.ID+"/file", ""); r.Code != http.StatusServiceUnavailable || code(t, r) != "busy" || r.Header().Get("Retry-After") != "1" {
+		t.Errorf("the 17th: %d %s %v", r.Code, r.Body, r.Header())
+	}
+	for _, d := range held {
+		_ = d.Close()
+	}
+	if r := rc.get("/d/"+sh.ID+"/file", ""); r.Code != http.StatusOK {
+		t.Errorf("once released: %d", r.Code)
+	}
+
+	if err := os.Remove(filepath.Join(w.dir, "library", "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if r := rc.get("/d/"+sh.ID+"/file", ""); r.Code != http.StatusNotFound {
+		t.Errorf("gone from the disk: %d", r.Code)
+	}
+
+	other := newRecipient(a, "198.51.100.8")
+	if r := other.do("POST", "/d/"+sh.ID+"/unlock", "{", nil); r.Code != http.StatusBadRequest {
+		t.Errorf("not JSON: %d", r.Code)
+	}
+	if r := other.unlock(sh.ID, strings.Repeat("p", 257)); r.Code != http.StatusUnauthorized {
+		t.Errorf("a long password: %d", r.Code)
+	}
+}
+
+// A file the scan found missing can't be shared; the sweeper stops when the database fails, and its loop when the
+// app does.
+func TestSharesAndFailures(t *testing.T) {
+	a := newAPI(t)
+	w := env(a)
+	ctx := context.Background()
+	f := putFile(t, a, "a.txt", "aaaa")
+	at := w.clock.Now()
+	if err := w.st.SetMissing(ctx, f.ID, &at); err != nil {
+		t.Fatal(err)
+	}
+	day := int64(86400)
+	var e *domain.Error
+	if _, err := w.sh.Create(ctx, "", shares.New{FileID: f.ID, ExpiresIn: &day}); !errors.As(err, &e) || e.Params["field"] != "fileId" {
+		t.Errorf("sharing a missing file: %v", err)
+	}
+	stopped, cancel := context.WithCancel(ctx)
+	cancel()
+	w.sh.Run(stopped, time.Minute) // returns at once
+	_ = w.st.Close()
+	if err := w.sh.Sweep(ctx); err == nil {
+		t.Error("a sweep on a closed database")
 	}
 }
