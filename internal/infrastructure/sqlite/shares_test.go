@@ -174,6 +174,15 @@ func TestEndingAndDeleting(t *testing.T) {
 	addShare(t, s, domain.Share{ID: "last2", FileID: "LAST", ExpiresAt: day.Add(time.Hour)}) // ends last, didn't ask
 	addShare(t, s, domain.Share{ID: "del", FileID: "DEL", ExpiresAt: day.Add(48 * time.Hour)})
 
+	files, err := s.ListFiles(ctx)
+	if err != nil || len(files) != 5 {
+		t.Fatalf("files: %v %v", files, err)
+	}
+	for _, f := range files {
+		if want := map[string]int{"LAST": 2}[f.ID]; f.Shares != max(want, 1) {
+			t.Errorf("%s has %d shares", f.ID, f.Shares)
+		}
+	}
 	if n, _ := s.ActiveShares(ctx, t0, t0); n != 6 {
 		t.Errorf("active at the start: %d", n)
 	}

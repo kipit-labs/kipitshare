@@ -22,11 +22,12 @@ type fileRow struct {
 	CreatedAt time.Time
 	MissingAt *time.Time
 	DeletedAt *time.Time
+	Shares    int `bun:",scanonly"`
 }
 
 func (r fileRow) domain() domain.File {
 	return domain.File{ID: r.ID, Path: r.Path, Size: r.Size, MTime: r.MTime, Origin: domain.Origin(r.Origin), CreatedAt: r.CreatedAt,
-		MissingAt: r.MissingAt}
+		MissingAt: r.MissingAt, Shares: r.Shares}
 }
 
 type uploadRow struct {
@@ -46,7 +47,10 @@ func (r uploadRow) domain() domain.Upload {
 
 func (s *Store) ListFiles(ctx context.Context) ([]domain.File, error) {
 	var rows []fileRow
-	err := s.db.NewSelect().Model(&rows).Where("deleted_at IS NULL").Order("created_at DESC", "id DESC").Scan(ctx)
+	// shortcut: an expired share counts until the sweeper ends it, a minute at most; pass now when that matters.
+	err := s.db.NewSelect().Model(&rows).ColumnExpr("f.*").
+		ColumnExpr("(SELECT count(*) FROM shares AS s WHERE s.file_id = f.id AND s.ended_at IS NULL) AS shares").
+		Where("deleted_at IS NULL").Order("created_at DESC", "id DESC").Scan(ctx)
 	out := make([]domain.File, len(rows))
 	for i, r := range rows {
 		out[i] = r.domain()
@@ -74,22 +78,23 @@ func (s *Store) AddFile(ctx context.Context, f domain.File) error {
 // SetMissing writes the event of a file going missing; one coming back writes none.
 func (s *Store) SetMissing(ctx context.Context, id string, at *time.Time) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		err := affected(tx.NewUpdate().Model((*fileRow)(nil)).Set("missing_at = ?", tsp(at)).
-			Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+		var path string
+		err := tx.NewUpdate().Model((*fileRow)(nil)).Set("missing_at = ?", tsp(at)).
+			Where("id = ? AND deleted_at IS NULL", id).Returning("path").Scan(ctx, &path)
 		if err != nil || at == nil {
-			return err
+			return mapErr(err)
 		}
-		return event(ctx, tx, domain.Event{Kind: domain.EventMissing, FileID: id, At: *at})
+		return event(ctx, tx, domain.Event{Kind: domain.EventMissing, FileID: id, Detail: path, At: *at})
 	})
 }
 
 // DeleteFile ends the file's shares still on (file_deleted) in the same step.
 func (s *Store) DeleteFile(ctx context.Context, id string, at time.Time) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		err := affected(tx.NewUpdate().Model((*fileRow)(nil)).Set("deleted_at = ?", stamp(at)).
-			Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
-		if err != nil {
-			return err
+		var path string
+		if err := tx.NewUpdate().Model((*fileRow)(nil)).Set("deleted_at = ?", stamp(at)).
+			Where("id = ? AND deleted_at IS NULL", id).Returning("path").Scan(ctx, &path); err != nil {
+			return mapErr(err)
 		}
 		var ended []string
 		if err := tx.NewUpdate().Model((*shareRow)(nil)).Set("ended_at = ?, end_reason = ?", stamp(at), domain.EndFileDeleted).
@@ -101,7 +106,7 @@ func (s *Store) DeleteFile(ctx context.Context, id string, at time.Time) error {
 				return err
 			}
 		}
-		return event(ctx, tx, domain.Event{Kind: domain.EventDelete, FileID: id, At: at})
+		return event(ctx, tx, domain.Event{Kind: domain.EventDelete, FileID: id, Detail: path, At: at})
 	})
 }
 
