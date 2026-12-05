@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -21,10 +22,10 @@ func TestHandler(t *testing.T) {
 func TestDownload(t *testing.T) {
 	found := func(r *http.Request) bool { return r.URL.Path == "/d/found" }
 	for path, want := range map[string]int{"/d/q9Xc2LmA0vT7hKpR3sWbYe": http.StatusNotFound, "/d/found": http.StatusOK,
-		"/d/assets/index-gone.js": http.StatusNotFound} {
+		"/d/assets/index-gone.js": http.StatusNotFound, "/d/gone.svg": http.StatusNotFound, "/d/index.html": http.StatusNotFound} {
 		rec := httptest.NewRecorder()
 		Download(found).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		if rec.Code != want {
+		if rec.Code != want || strings.Contains(path, ".") && strings.Contains(rec.Body.String(), "<!doctype") {
 			t.Errorf("%s: %d, want %d", path, rec.Code, want)
 		}
 	}
