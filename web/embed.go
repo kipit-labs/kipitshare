@@ -51,8 +51,9 @@ func Download(found func(*http.Request) bool) http.Handler {
 	files := http.FileServerFS(dist)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/d/")
-		if strings.HasPrefix(p, "assets/") {
-			if _, err := fs.Stat(dist, p); err != nil {
+		// The page's files: its assets, and its icons, whose dotted names no share id has.
+		if strings.HasPrefix(p, "assets/") || strings.Contains(p, ".") && !strings.Contains(p, "/") {
+			if _, err := fs.Stat(dist, p); err != nil || p == "index.html" {
 				http.NotFound(w, r)
 				return
 			}
