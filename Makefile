@@ -2,7 +2,7 @@ BIN := bin/kipitshare
 VERSION ?= $(shell cat VERSION 2>/dev/null || echo dev)
 export CGO_ENABLED := 0
 # Only goes up: raise it when coverage does.
-COVERAGE_FLOOR := 92.2
+COVERAGE_FLOOR := 92.7
 GOLANGCI_LINT_VERSION := v2.15.0
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 DEV_ENV := KIPITSHARE_ADDR=:8080 KIPITSHARE_DATA_DIR=./data KIPITSHARE_LOG_LEVEL=debug KIPITSHARE_APP_URL=http://localhost:5173
