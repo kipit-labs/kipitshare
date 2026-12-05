@@ -20,7 +20,10 @@ const (
 	incoming = ".incoming"
 )
 
-var _ domain.Volume = (*Volume)(nil)
+var (
+	_ domain.Volume = (*Volume)(nil)
+	_ domain.Opener = (*Volume)(nil)
+)
 
 type Volume struct {
 	dir  string
@@ -95,6 +98,22 @@ func (v *Volume) Remove(p string) error {
 		return domain.ErrNotFound
 	}
 	return err
+}
+
+// Open opens a library file to read, as an *os.File: sent from it, a response goes out by sendfile.
+func (v *Volume) Open(p string) (domain.Content, error) {
+	p, err := local(p)
+	if err != nil {
+		return nil, err
+	}
+	f, err := v.lib.Open(p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist), err != nil && strings.Contains(err.Error(), "escapes from parent"):
+		return nil, domain.ErrNotFound
+	case err != nil:
+		return nil, err
+	}
+	return f, nil
 }
 
 // in is the incoming file of id, which our ids never let out of the incoming folder.
