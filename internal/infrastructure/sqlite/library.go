@@ -1,0 +1,113 @@
+package sqlite
+
+import (
+	"context"
+	"time"
+
+	"github.com/uptrace/bun"
+
+	"github.com/kipit-labs/kipitshare/internal/domain"
+)
+
+var _ domain.FileRepository = (*Store)(nil)
+
+type fileRow struct {
+	bun.BaseModel `bun:"table:files,alias:f"`
+
+	ID        string `bun:"id,pk"`
+	Path      string
+	Size      int64
+	MTime     time.Time `bun:"mtime"`
+	Origin    string
+	CreatedAt time.Time
+	MissingAt *time.Time
+	DeletedAt *time.Time
+}
+
+func (r fileRow) domain() domain.File {
+	return domain.File{ID: r.ID, Path: r.Path, Size: r.Size, MTime: r.MTime, Origin: domain.Origin(r.Origin), CreatedAt: r.CreatedAt,
+		MissingAt: r.MissingAt}
+}
+
+type uploadRow struct {
+	bun.BaseModel `bun:"table:uploads,alias:up"`
+
+	ID        string `bun:"id,pk"`
+	OwnerID   string
+	Name      string
+	Length    int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (r uploadRow) domain() domain.Upload {
+	return domain.Upload{ID: r.ID, OwnerID: r.OwnerID, Name: r.Name, Length: r.Length, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+}
+
+func (s *Store) ListFiles(ctx context.Context) ([]domain.File, error) {
+	var rows []fileRow
+	err := s.db.NewSelect().Model(&rows).Where("deleted_at IS NULL").Order("created_at DESC", "id DESC").Scan(ctx)
+	out := make([]domain.File, len(rows))
+	for i, r := range rows {
+		out[i] = r.domain()
+	}
+	return out, mapErr(err)
+}
+
+func (s *Store) GetFile(ctx context.Context, id string) (domain.File, error) {
+	var r fileRow
+	err := s.db.NewSelect().Model(&r).Where("id = ? AND deleted_at IS NULL", id).Scan(ctx)
+	return r.domain(), mapErr(err)
+}
+
+func (s *Store) AddFile(ctx context.Context, f domain.File) error {
+	row := fileRow{ID: f.ID, Path: f.Path, Size: f.Size, MTime: stamp(f.MTime), Origin: string(f.Origin), CreatedAt: stamp(f.CreatedAt),
+		MissingAt: tsp(f.MissingAt)}
+	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
+	return mapErr(err)
+}
+
+func (s *Store) SetMissing(ctx context.Context, id string, at *time.Time) error {
+	return affected(s.db.NewUpdate().Model((*fileRow)(nil)).Set("missing_at = ?", tsp(at)).
+		Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+}
+
+func (s *Store) DeleteFile(ctx context.Context, id string, at time.Time) error {
+	return affected(s.db.NewUpdate().Model((*fileRow)(nil)).Set("deleted_at = ?", stamp(at)).
+		Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+}
+
+func (s *Store) AddUpload(ctx context.Context, u domain.Upload) error {
+	row := uploadRow{ID: u.ID, OwnerID: u.OwnerID, Name: u.Name, Length: u.Length, CreatedAt: stamp(u.CreatedAt), UpdatedAt: stamp(u.UpdatedAt)}
+	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
+	return mapErr(err)
+}
+
+func (s *Store) GetUpload(ctx context.Context, id string) (domain.Upload, error) {
+	var r uploadRow
+	err := s.db.NewSelect().Model(&r).Where("id = ?", id).Scan(ctx)
+	return r.domain(), mapErr(err)
+}
+
+func (s *Store) ListUploads(ctx context.Context, ownerID string) ([]domain.Upload, error) {
+	var rows []uploadRow
+	q := s.db.NewSelect().Model(&rows).Order("created_at", "id")
+	if ownerID != "" {
+		q = q.Where("owner_id = ?", ownerID)
+	}
+	err := q.Scan(ctx)
+	out := make([]domain.Upload, len(rows))
+	for i, r := range rows {
+		out[i] = r.domain()
+	}
+	return out, mapErr(err)
+}
+
+func (s *Store) TouchUpload(ctx context.Context, id string, at time.Time) error {
+	return affected(s.db.NewUpdate().Model((*uploadRow)(nil)).Set("updated_at = ?", stamp(at)).Where("id = ?", id).Exec(ctx))
+}
+
+func (s *Store) DeleteUpload(ctx context.Context, id string) error {
+	_, err := s.db.NewDelete().Model((*uploadRow)(nil)).Where("id = ?", id).Exec(ctx)
+	return mapErr(err)
+}
