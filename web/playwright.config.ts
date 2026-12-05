@@ -46,6 +46,8 @@ export default defineConfig({
         // Each test's browsers send an address of their own (e2e/fixtures.ts).
         KIPITSHARE_REAL_IP_HEADER: "X-Real-IP",
         KIPITSHARE_TRUSTED_PROXIES: "127.0.0.1,::1",
+        // Uploads go in 1 MiB PATCHes, so a few MB is enough to pause one halfway (e2e/library.e2e.ts).
+        KIPITSHARE_CHUNK_MAX: "1048576",
       },
     },
   ],
