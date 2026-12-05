@@ -24,6 +24,13 @@ func TestLoad(t *testing.T) {
 	if err != nil || c.AppURL != "http://localhost:9090" {
 		t.Errorf("AppURL = %q (%v), want the listen port on localhost", c.AppURL, err)
 	}
+	if c.PublicURL != c.AppURL {
+		t.Errorf("PublicURL = %q, want the app's by default", c.PublicURL)
+	}
+	t.Setenv("KIPITSHARE_PUBLIC_URL", "https://get.example.com/")
+	if c, _ := Load(); c.PublicURL != "https://get.example.com" {
+		t.Errorf("PublicURL = %q", c.PublicURL)
+	}
 	t.Setenv("KIPITSHARE_REAL_IP_HEADER", "CF-Connecting-IP")
 	if _, err := Load(); err == nil {
 		t.Error("a real IP header without trusted proxies was accepted")
