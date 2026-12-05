@@ -163,3 +163,35 @@ func TestIncomingAndPublish(t *testing.T) {
 		t.Errorf("Free = %d, %v", free, err)
 	}
 }
+
+// An incoming file is named by an upload id, never a path; a published name is a base name; a volume is a folder.
+func TestRefusals(t *testing.T) {
+	v, dir := open(t)
+	for _, id := range []string{"", "../x", ".hidden", `a\b`} {
+		if _, err := v.IncomingSize(id); err == nil {
+			t.Errorf("IncomingSize(%q): no error", id)
+		}
+		if err := v.RemoveIncoming(id); err == nil {
+			t.Errorf("RemoveIncoming(%q): no error", id)
+		}
+		if _, err := v.Publish(id, "a.txt"); err == nil {
+			t.Errorf("Publish(%q): no error", id)
+		}
+	}
+	for _, name := range []string{"../a.txt", "sub/a.txt", "/abs.txt"} {
+		if _, err := v.Publish("01UP", name); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("Publish as %q: %v", name, err)
+		}
+	}
+	if err := v.RemoveIncoming("01GONE"); err != nil {
+		t.Errorf("RemoveIncoming of nothing: %v", err)
+	}
+	if free, err := v.Free(); err != nil || free <= 0 {
+		t.Errorf("Free = %d, %v", free, err)
+	}
+	file := filepath.Join(dir, "a-file")
+	write(t, file, "x")
+	if _, err := Open(file); err == nil {
+		t.Error("Open on a file: no error")
+	}
+}
