@@ -69,7 +69,7 @@ func serve() error {
 	}
 	defer st.Close()
 
-	app, err := wire(ctx, cfg, st, log)
+	app, err := wire(ctx, cfg, st, log, domain.SystemClock{})
 	if err != nil {
 		return err
 	}
@@ -124,6 +124,8 @@ type wired struct {
 	sync func(context.Context) error
 	// close lets go of the volume, once nothing serves anymore.
 	close func() error
+	// scan looks at the library now, as the scan every KIPITSHARE_SCAN_INTERVAL does.
+	scan func(context.Context) error
 }
 
 // connect is kipitid's sync, when cfg's provider is kipitid: the puller the accounts module's links go through.
@@ -186,7 +188,7 @@ func deviceKey(ctx context.Context, st domain.SettingRepository) ([]byte, error)
 
 // wire builds the app on an open store: the use cases, the API and the web apps behind the real-IP and
 // security-header middleware. Connected to kipitid, its sync runs until ctx ends.
-func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Logger) (wired, error) {
+func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Logger, clock domain.Clock) (wired, error) {
 	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
 		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitshare", KeyName: "KIPITSHARE_SECRET_KEY",
 		SetupToken: cfg.SetupToken, SetupTokenName: "KIPITSHARE_SETUP_TOKEN", AppURL: cfg.AppURL, Registration: cfg.RegistrationEnabled,
@@ -233,7 +235,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	if err != nil {
 		return wired{}, err
 	}
-	lib := library.NewService(st, vol, domain.SystemClock{}, log)
+	lib := library.NewService(st, vol, clock, log)
 	// Start-up does this much and no more: drop what a crash left in the incoming area, list the library.
 	if err := errors.Join(lib.Sweep(ctx), lib.Scan(ctx)); err != nil {
 		_ = vol.Close()
@@ -242,7 +244,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	go lib.Run(ctx, cfg.ScanInterval)
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Library: lib, ChunkMax: cfg.ChunkMax}
-	app := wired{wait: acc.Wait, close: vol.Close}
+	app := wired{wait: acc.Wait, close: vol.Close, scan: lib.Scan}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
 		app.sync = func(ctx context.Context) error {
