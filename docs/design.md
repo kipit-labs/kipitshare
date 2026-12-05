@@ -1,0 +1,379 @@
+# kipitshare design
+
+Self-hosted sharing of big files (1 to 15 GB, typically a movie) with people who have no account. The owner puts a
+file in the library, makes a share, and sends a link and a password. The recipient downloads it a limited number of
+times before a date; when the share ends, the file goes. Built on the kipitchat pattern: one Go binary, one SQLite
+file, the React app embedded. Made to sit with its public port closed most of the time: it starts in well under 2 s,
+keeps everything on the volume, and tells a control panel when it can be scaled to zero.
+
+| Topic | Decision |
+|---|---|
+| Backend | kipitchat pattern: Go, SQLite, bun, goose; one process, one replica |
+| Files | on the volume only: `/data/library/`, uploads staged in `/data/.incoming/`; never held in memory |
+| Uploads | the browser and resumable clients speak **tus 1.0** (core, creation, termination), our own ~200 lines, no tusd; scripts send one streaming `POST` |
+| Drops | files copied straight into `/data/library/`, found by a scan every 5 s, listed once settled (see Library) |
+| Downloads | `http.ServeContent` from an `os.Root` on the library: Range, If-Range, ETag, sendfile when TLS is off |
+| Passwords | argon2id, OWASP's low-memory profile (7 MiB, t=5, p=1), one hash at a time |
+| Client | React 19 + `@kipit-labs/kipitidy`, two bundles: the admin app, and the download page alone (see Screens) |
+| Languages | English + French from day one, the download page in the recipient's language |
+| Accounts | the shared `kipitid/accounts` module, as kipitchat: local accounts, kipitid sign-in optional; first account by setup token, sign-up by invite |
+| Automation | API tokens limited to files and shares, Bearer; `/api/v1` stays stable |
+| Listeners | one by default, behind any proxy; split mode puts admin and API on a second listener; optional built-in TLS (ACME) |
+| Colour | sky `#38bdf8`, slot 5 (the top arm of the K) |
+| Image | `ghcr.io/kipit-labs/kipitshare:x.y.z`, amd64 and arm64, MIT |
+| RAM | a few tens of MiB at rest and during a 10 GB transfer, held by tests (see Memory budgets) |
+
+## Screens
+
+Two apps from one repo. The admin app is designed for both layouts; the download page is a single task, so it is a
+phone-first card that stays a card on a desktop.
+
+- **Download page** (`/d/{id}`, public, no account) — one card: the kipitshare mark, the display name, the size
+  (`12.4 GB`, the recipient's locale), downloads left ("2 downloads left", or nothing when unlimited), the end date
+  in the recipient's time zone, a password field with show/hide, and a wide Download button. Unlocked, the button
+  is a plain link to the file and a line says "If the download stops, tap Download again: it picks up where it
+  stopped". Errors: wrong password (on the field, attempts left never shown), too many tries (wait a minute), and one
+  page for everything else: "This link doesn't work. It may have ended." (unknown, ended, locked and missing all
+  look the same). A language switch (English, Français) in the footer; the first choice follows `navigator.language`.
+  On a desktop the card is centred, `max-w-md`; there is nothing to fill a wider screen with.
+- **Admin, desktop (≥ 1024 px)** — kipitidy's sidebar (Library, Shares, Activity, API tokens, then the accounts
+  pages: account, members, invites) and the page beside it, in tables using the width. The header shows the status:
+  active shares, files, space used and free on `/data`.
+- **Admin, phone (390×844)** — kipitidy's app shell with the sidebar in a sheet; tables become rows of cards (name,
+  size, badges, a ⋯ menu); dialogs become bottom sheets (`responsive-sheet`).
+- **Library** — every file: name (its path when in a subfolder), size, Upload or Drop badge, active shares, added,
+  actions Share and Delete; a filter by name. A file gone from the volume shows "Missing" until its shares end. An
+  Upload button, and on a desktop a drop zone over the whole page. Uploads in progress sit above the table: name,
+  progress, speed, time left, pause, resume, cancel. The picker, the drop zones and the upload rows are kipitidy's
+  `FilePicker` and `UploadRow` (see Build order), the transport (tus) is kipitshare's. Reloaded mid-upload, the page lists the unfinished ones and asks
+  to pick the same file again (a browser can't reopen a file by itself), then resumes from the server's offset.
+  Deleting a file with active shares says how many end with it.
+- **New share** (dialog, from a file's Share action or from Shares) — the file (preselected, else a searchable
+  list), display name (the file name as placeholder), password (a switch, on by default; a Generate button: 4 words
+  from a short list, or 12 characters from an alphabet without look-alikes), max downloads (1, 3, 10, Unlimited,
+  or a number), ends in (1 day, 7 days, 30 days; 7 by default), "Delete the file when the share ends" (on for an
+  upload, off for a drop). Created, the dialog shows the link and the password, each with a copy button, and "Copy
+  both" (two lines in the owner's language). The password is shown only then: it is stored hashed.
+- **Shares** — tabs Active, Ended, All; each share: display name, file, state badge (Active, Ended with why: limit,
+  expired, revoked, file deleted; Locked; File missing), downloads `n of m`, ends (relative, the date on hover or
+  focus), actions Copy link and Revoke. Locked shares are flagged in the sidebar count too.
+- **Activity** — newest first, 50 a page: time, share, what happened (download finished, share ended and why, wrong
+  password, share locked, file uploaded, dropped, deleted, missing), and the IP for public events.
+- **API tokens** — name, created, last used, Revoke; New token shows the token once with a copy button.
+
+## Features in v1, and what waits
+
+### Library
+- A file is one regular file under `/data/library/`, uploaded or dropped; subfolders show as paths. A share points at
+  one file; one file can have several shares (one per friend).
+- **Upload, browser and resumable clients:** tus 1.0 (see HTTP API). Bytes go to `/data/.incoming/{upload id}` and
+  the file is renamed into the library only once its last byte is written and synced, so a broken upload never shows
+  up as a file. Each `PATCH` carries at most `KIPITSHARE_CHUNK_MAX` (50 MiB by default, under Cloudflare's 100 MB
+  body cap); the browser client is our own ~80 lines of `fetch` over `Blob.slice`, retrying a chunk with backoff
+  after asking the server its offset.
+- **Upload, scripts:** `POST /api/v1/files?name=…` streams the body to `.incoming`, no size limit, then renames it
+  into the library. A request cut short leaves nothing.
+- **Names:** an upload's name is a base name (no `/`, no leading `.`, no control characters, at most 255 bytes,
+  `invalid_name`); a name already taken becomes `name (2).ext`. Uploads land at the library's root.
+- **Space:** an upload whose declared length doesn't fit the free space on `/data` (less 1 GiB kept free) is refused
+  up front (`insufficient_storage`, 507); a streaming one that runs out of space is deleted and answers the same.
+- **Drop:** anything copying into `/data/library/` (scp, rsync, `kubectl cp`, a container sharing the volume). A
+  file is listed once settled: no path part starting with `.`, not `*.part`, `*.tmp` or `*.crdownload`, and its size
+  and mtime unchanged for 10 s. The README tells writers to copy as `name.part` and rename at the end.
+- **Found by a scan** at start-up and every 5 s (`KIPITSHARE_SCAN_INTERVAL`), a stat walk only: no hashing, no
+  reading. The brief asked for fsnotify with a rescan behind it; the rescan alone does the job (see Open questions):
+  walking a few hundred entries costs well under a millisecond, the 10 s settle rule waits anyway, and inotify needs a
+  watch per subfolder, a raised watch limit and care for moved folders. A dropped file appears 10 to 15 s after its
+  last write.
+- **Missing:** a listed file gone from the volume is marked missing on the next scan: its shares show "File missing"
+  and their links answer the public 404. If a file with the same path and size comes back, it is the same file
+  again. Nothing crashes on a file vanishing mid-download: the open handle keeps serving it, the next request 404s.
+- **Delete** (admin or API): removes the file from the volume, uploaded or dropped, and ends its shares
+  (`file_deleted`).
+
+### Shares
+- **id:** 128 random bits, base64url, 22 characters; it is the link (`{KIPITSHARE_PUBLIC_URL}/d/{id}`).
+- **password:** argon2id hash; optional, on by default in the UI.
+- **max downloads:** a number from 1, or unlimited (NULL).
+- **ends:** `expiresAt` (a date) or `expiresIn` (seconds); the UI offers 1, 7 and 30 days; at most a year.
+- **display name:** optional, the file's name by default.
+- **delete file when it ends:** default yes for uploads, no for drops (the API's default too).
+- **States:** active; ended (download limit reached, expired, revoked, or its file deleted); file missing. Locked is
+  an active share that refuses everyone (see Rules of the domain).
+
+### Public download
+- `GET /d/{id}`: the download page. `GET /d/{id}/info` gives what it shows. `POST /d/{id}/unlock` with the password
+  (or none for a share without one) opens a download session and sets its cookie; `GET /d/{id}/file` serves the
+  file to that session.
+- **The file** is served by `http.ServeContent` from the library's `os.Root`: Range and If-Range (resume), an ETag
+  from size and mtime, Last-Modified, `Content-Disposition: attachment` with the file name (RFC 6266, `filename*`
+  in UTF-8), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. On a plain listener the kernel
+  sends the bytes (sendfile); with built-in TLS they go through a 32 KB buffer. Never a copy into memory.
+- **Counting:** one download per session, counted when a response that ends at the file's last byte has been fully
+  written. Resumes and download managers opening several ranges count once. The limit reached ends the share: no new
+  session unlocks, and sessions already open may finish and resume.
+- **Without a browser:** the README gives the curl recipe (`curl -c jar --json '{"password":"…"}' …/unlock`, then
+  `curl -b jar -OJ -C - …/file`). A request to `/file` without a live session is sent to `/d/{id}` (303), whatever
+  the share's state.
+
+### Admin and API
+- The admin app above, signed in through the accounts module. Every account administers the whole instance (one
+  library, one volume): a second owner is invited like in kipitchat.
+- API tokens, created in the UI, limited to files and shares: `/api/v1` with `Authorization: Bearer ks_…`. A token
+  can't manage tokens or accounts.
+- `GET /api/v1/status` for the control panel that scales the app to zero (see Rules of the domain for what counts as
+  active).
+
+### Later, not in v1
+End-to-end encryption, S3 storage, playing in the browser, virus scanning, a folder as a zip, unlocking a locked
+share (make a new one), telling the owner when a download finishes (push or mail), a folder target for uploads,
+checksums shown on the page.
+
+## Architecture
+
+Same layers and rules as kipitchat (see `CLAUDE.md`): dependencies point inward, enforced by depguard.
+
+```
+cmd/kipitshare/      main.go: config, open db, wire, scan, serve (one or two listeners, optional TLS)
+internal/
+  config/            env → Config (KIPITSHARE_*)
+  ids/               ULIDs; share ids and secrets (crypto/rand, base64url)
+  domain/            entities (File, Upload, Share, DownloadSession, Event, Token), ports, coded errors, share state
+  usecase/
+    library/         the scan and settle rule, uploads (tus state and streaming), delete, missing files
+    shares/          create, list, revoke, unlock, counting, the wrong-password limit and lock, the sweeper
+    tokens/          API tokens
+    activity/        the event log
+    users/           kipitshare's own profile rules (if any), as kipitchat
+  infrastructure/
+    sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
+    files/           the volume: os.Root on /data/library, .incoming, statfs, rename, remove
+    security/        argon2id for share passwords; bcrypt and TOTP sealing for accounts, as kipitchat
+  delivery/http/
+    public.go        /d/* routes and the download bundle
+    api.go           /api/v1, Bearer or session, error codes (apiCodes)
+    tus.go           the tus handlers over usecase/library
+    listen.go        the listeners, split mode, autocert
+web/
+  src/features/      library, uploads, shares, activity, tokens
+  src/lib/           API client, tus client, errors, formatting (sizes, dates)
+  download/          the download page: its own entry and Vite config, base /d/
+```
+
+- **Two bundles.** `vite.config.ts` builds the admin app into `web/dist/admin`; `vite.download.config.ts` builds the
+  download page into `web/dist/download` with base `/d/`, so its assets are `/d/assets/*`. The public listener embeds
+  and serves the download bundle only: the admin app's code never reaches a stranger. The download bundle stays under
+  100 KB gzipped (React, a few kipitidy parts, i18next with its two small catalogs), checked in CI.
+- **Paths:** the library is opened once as an `os.Root`; every open, stat, rename and remove goes through it, so `..`,
+  absolute paths and symlinks pointing outside are refused by the standard library, not by our own checks. Stored
+  paths are relative with `/`, checked with `filepath.IsLocal`. A symlink pointing inside the library is a file like
+  any other; one pointing outside is never listed (logged once).
+- **The scanner** keeps in memory, per path not yet listed, its size, mtime and when they last changed; a candidate
+  unchanged for 10 s across two scans is inserted as a dropped file. One goroutine, no channel fan-out.
+- **The sweeper** runs at start-up and every minute: ends expired shares, deletes the files whose last share ended
+  with "delete file", drops download sessions expired a day ago, uploads idle 24 h (and `.incoming` files without an
+  upload row), and events older than 90 days.
+- **Counting without losing sendfile:** `/file` wraps the `ResponseWriter` in a counter that also implements
+  `io.ReaderFrom` by passing it on, so `ServeContent`'s copy still reaches `sendfile`; after `ServeContent` returns,
+  the handler knows the range served and the bytes written, and counts the session if it ended at the last byte.
+- **One process, one replica.** Limiters and the scanner's candidates live in memory and are lost on restart, which
+  only restarts their windows; everything a recipient or the owner relies on is in SQLite.
+
+### Listeners and TLS
+- **Default:** one HTTP listener on `KIPITSHARE_ADDR` (`:8080`) with every route, behind any reverse proxy.
+  `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from `KIPITSHARE_TRUSTED_PROXIES` (CIDRs; none by
+  default), as kipitchat's `RealIP`.
+- **Split mode** (`KIPITSHARE_ADMIN_ADDR` set): the public listener has `/d/*`, `/d/assets/*` and `/healthz`; the
+  admin listener has everything else (admin app, accounts, `/api/v1`, tus) and `/healthz`. Each listener has its own
+  mux built from its own route list, so an admin route on the public one isn't refused, it doesn't exist: 404, the
+  same bytes as any unknown path. `/` on the public listener is a 404 too.
+- **Built-in TLS** (`KIPITSHARE_TLS_DOMAINS`, comma-separated): the public listener serves HTTPS with
+  `golang.org/x/crypto/acme/autocert` (already a dependency through `x/crypto`): TLS-ALPN-01 on the same port,
+  certificates in `/data/acme/`, host policy limited to those domains, `KIPITSHARE_ACME_EMAIL` for Let's Encrypt.
+  `KIPITSHARE_ACME_HTTP_ADDR` (e.g. `:8081` behind host port 80) adds HTTP-01 and redirects plain HTTP to HTTPS.
+  The image runs as non-root, so it listens on high ports and the pod maps `hostPort: 443` to them. A certificate is
+  fetched or renewed on the first handshake that needs it, never at start-up: starting stays fast, scaled to zero
+  for weeks or not.
+
+### Stack
+- Go 1.26, `net/http` ServeMux patterns, `log/slog`, `os.Root`; `golang.org/x/crypto` for argon2id and autocert.
+- SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
+- Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
+  `kipitid/client`.
+- React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file, `@kipit-labs/accounts` for
+  the account pages, TanStack Query, react-router (admin only), react-i18next with `en.json` + `fr.json`.
+- No PWA: an admin tool used now and then and a download page opened once don't need an install or offline shell.
+- Image `ghcr.io/kipit-labs/kipitshare`, distroless static, non-root, amd64 and arm64.
+
+### The first install (context, not features)
+A pod on a VPS with a public IP: the public listener on `hostPort: 443` with built-in TLS for `dl.<domain>`, the
+admin listener reachable over the VPN only. A homelab control panel reads `/api/v1/status` and scales the app to
+zero when `activeShares` is 0. Its converter (ffmpeg, another pod) uploads the MP4 with `POST /api/v1/files` over
+the private network and creates the share with `POST /api/v1/shares`, with an API token. The README carries a
+Kubernetes example of exactly this (split mode, hostPort, one volume, `Recreate`).
+
+## Data model
+
+SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `users`, `sessions`, `invites`, `passkeys`, `password_resets`, … | as kipitchat | the accounts module's tables |
+| `settings` | key, value | instance values made on first start |
+| `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
+| `uploads` | id, user_id (or token_id), name, length, offset, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}`; gone once renamed into the library or swept |
+| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` NULL for no password; `max_downloads` NULL for unlimited |
+| `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
+| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days |
+| `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at, revoked_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; one scope in v1 (files and shares), so no scope column yet |
+
+A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
+`locked_at` set → locked; else active.
+
+## HTTP API
+
+JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, as kipitchat); errors are
+`{"code", "params"?}` with stable codes, translated by the UI.
+
+**Public** (the only routes on the public listener in split mode):
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/d/{id}` | the download page; `404` with the same page when the share isn't active |
+| GET | `/d/{id}/info` | `{name, size, downloadsLeft, expiresAt, password, unlocked}`; `404 not_found` for unknown, ended, locked or missing |
+| POST | `/d/{id}/unlock` | `{password}`; sets the session cookie (`Path=/d/{id}`, HttpOnly, Secure on HTTPS, SameSite=Strict, 6 h); `401 wrong_password`, `429 rate_limited` with `retry_after`, `404 not_found` |
+| GET HEAD | `/d/{id}/file` | the file to a live session (Range, If-Range, ETag); `303` to `/d/{id}` otherwise |
+| GET | `/d/assets/*` | the download bundle |
+| GET | `/healthz` | `200` once the database is open |
+
+**API v1** (stable: other tools depend on it):
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, origin, createdAt, shares}` |
+| GET | `/api/v1/files` | every file not deleted, missing ones flagged |
+| DELETE | `/api/v1/files/{id}` | deletes the file from the volume and ends its shares; `204` |
+| OPTIONS | `/api/v1/uploads` | tus discovery: `Tus-Version: 1.0.0`, `Tus-Extension: creation,termination`, `Tus-Max-Size` (free space) |
+| POST | `/api/v1/uploads` | tus creation: `Upload-Length`, `Upload-Metadata: filename <base64>` → `201`, `Location: /api/v1/uploads/{id}` |
+| HEAD | `/api/v1/uploads/{id}` | `Upload-Offset`, `Upload-Length` |
+| PATCH | `/api/v1/uploads/{id}` | `Content-Type: application/offset+octet-stream`, `Upload-Offset`; a body of at most `KIPITSHARE_CHUNK_MAX` (`413 chunk_too_large`); `409 offset_mismatch`, or `409 upload_busy` while another PATCH on it runs; `204` with the new offset; the last one also answers `Kipitshare-File: {id}` |
+| DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
+| GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
+| POST | `/api/v1/shares` | `{fileId, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201 {id, url}` |
+| GET | `/api/v1/shares?state=active\|ended\|all` | shares with state, downloads, file, end date |
+| DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204` |
+| GET | `/api/v1/status` | `{activeShares, files, bytes}` (see Rules of the domain) |
+| GET | `/api/v1/activity?before=` | admin session only: 50 events a page |
+| GET POST DELETE | `/api/v1/tokens[/{id}]` | admin session only: list, create (`{name}` → the token once), revoke |
+| … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
+
+Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (with `params.field`),
+`insufficient_storage`, `chunk_too_large`, `offset_mismatch`, `upload_busy`, `wrong_password`, `rate_limited`,
+`busy`, `unauthorized`, `forbidden`.
+
+## Rules of the domain
+
+- **One 404 for the public:** an unknown, ended, locked or missing share gives the same status and body on every
+  public route; the IP limiter runs before the share is looked up, so a `429` says nothing about a share either.
+  There is no listing, no search, and nothing on the public listener but `/d/*`.
+- **Wrong passwords:** 5 a minute per IP across shares, and 5 a minute per share, in memory (`rate_limited`,
+  `retry_after`). Each failure adds to the share's `failed_attempts`; at 20 the share locks (`locked_at`): every
+  public route answers the 404, an event says so, and the admin shows it. A right password doesn't reset the count.
+  Unlocking waits for later: revoke and make a new share.
+- **Hashing:** argon2id with 7 MiB, 5 passes, 1 lane (OWASP's lowest-memory profile), at share creation and unlock.
+  One hash runs at a time; up to 8 wait, more get `busy` (503). Passwords up to 256 bytes.
+- **Sessions:** an unlock makes a session (a 32-byte random token in the cookie, its SHA-256 stored). It lives 6 h,
+  extended by each `/file` request up to 48 h from the unlock. A request with a live cookie for the share reuses its
+  session instead of opening another. At most 16 requests at once per session and 128 in all, past which `busy` (503,
+  `Retry-After`): download managers back off.
+- **Counting:** a session counts once (`counted_at`), when a response that ends at the last byte was written to the
+  end. When `downloads` reaches `max_downloads` the share ends (`limit`) in the same transaction. The limit is checked
+  at unlock, not reserved: a share can end above its limit by the sessions already open when it was reached (two
+  people unlocking a `1` share at the same minute both get the file). See Open questions.
+- **What ends a share, and what it stops:** limit reached: no new unlock, open sessions finish and resume. Expired
+  or revoked: no new request, whatever the session; a response already being sent finishes. File deleted or missing:
+  the next request is the 404.
+- **Deleting files:** a file goes when no share of it is active, no session on it is live, and the share that ended
+  last had "delete file". Another share still active or still downloading keeps it. Deleting from the admin or the
+  API removes it at once.
+- **`activeShares`** counts active shares plus ended ones whose sessions served a request in the last 15 minutes, so
+  the control panel doesn't scale the app down under a download that is resuming. `files` and `bytes` are the
+  library's (not deleted, not missing).
+- **Uploads:** one PATCH at a time per upload; after each, the file is synced and the offset is what is on disk, so a
+  cut request keeps what arrived. Uploads idle 24 h are deleted. A finished upload is renamed into the library (same
+  filesystem, so atomic) and gets its `files` row in one step; a crash between the two leaves an orphan the next scan
+  finds as a drop.
+- **API tokens** see and change files and shares only; tokens, accounts and activity need the admin session. A
+  revoked token is refused at its next request.
+- **Start-up** opens the database, migrates, scans the library and sweeps, nothing else: no file is read or hashed,
+  no certificate fetched. Under 2 s on a library of a thousand files (a test).
+
+## Memory budgets
+
+The app spends its life moving gigabytes through a small pod, so tests hold the numbers (`make bench-memory`, Linux,
+`/proc`, the real `wire()` in a process of its own):
+
+- **At rest:** at most 25 MiB RSS after start-up on a library of 1 000 files.
+- **During a 10 GB transfer:** a sparse 10 GB file downloaded over loopback, plain and over TLS, and a 10 GB
+  streaming upload: at most 40 MiB RSS and 8 MiB of heap at any point. `TestTransferHeap` does the same with 1 GB in
+  every test run.
+- **An unlock** adds argon2id's 7 MiB for its tens of milliseconds, one at a time.
+- `GOMEMLIMIT` is not needed to stay within these; the README says what to set as a container limit (64 MiB).
+- No library goes in for a few lines: the tus server and client, sizes and dates are our own small code with tests.
+
+## Testing
+
+kipitchat's five layers and rules, unchanged (`make cover`, `make e2e`, `make lint` pass before a change is done).
+The brief's required tests, and where they live:
+
+| Test | Layer |
+|---|---|
+| A download resumed or split into ranges counts once; the limit reached blocks a new session, an open one still resumes | `usecase/shares` unit; `cmd/kipitshare/journey_download_test.go` over HTTP with real Range requests |
+| Expiry: the sweeper ends the share and deletes the file only if "delete file" is set and no other share needs it | `usecase/shares` unit on a fake clock; journey |
+| A dropped file still being copied (size changing, `.part`) is not listed; it appears once settled | `usecase/library` unit on a fake clock and a temp dir |
+| Path traversal and a symlink pointing outside the library are refused | `infrastructure/files`; HTTP contract on `/api/v1/files` names |
+| Split mode: every admin and API route answers 404 on the public listener | `cmd/kipitshare/routes_test.go`: walks `routeAccess` and asks each route of the public listener |
+| Wrong-password limit and locking; the same 404 for unknown, ended and locked shares | HTTP contract: compares status and body byte for byte |
+| An upload broken partway leaves nothing in the library and resumes from its offset | `delivery/http` tus contract (a body cut mid-chunk), journey with the streaming `POST` cut short |
+
+Plus: the memory and start-up budgets above; the tus handlers against the protocol's own examples; the UI journeys
+(`web/e2e`, WebKit at iPhone size and desktop Chromium): upload with a pause and a resume after a reload, create a
+share, open its link in a fresh context, wrong password then right, download, see the count and the activity; the
+download page in French. A fake clock (`domain.Clock` port) for everything with a time in it: no sleeps.
+
+## Build order
+
+One PR stack per phase.
+
+0. **Repo** — `kipit-labs/kipitshare` on GitHub (MIT, public), this design doc and a `CLAUDE.md` adapted from
+   kipitchat's in the first PR; main's ruleset copied from kipitchat (PR required, the CI checks, rebase only).
+1. **Skeleton from kipitchat** — config, ids, sqlite, accounts from the module, kipitid sign-in, middleware and
+   headers, the two listeners with split mode and its route test, the two web bundles and their embeds, i18n with
+   the missing-key tests, the admin shell in both layouts. Dockerfile (amd64 and arm64), CI, release workflow. The
+   colour's slot added to the kipit-labs site.
+2. **Library** — first in the kipitidy repo: `FilePicker` (a picker button, a drop zone over an area or the whole
+   page, a compact form field; gives `File[]`) and `UploadRow` (name, progress, speed, pause, resume, retry, cancel),
+   released and bumped here, as drawn on the design canvas; kipitiny, kipitfit and kipitrek move onto them when they
+   like. Then `os.Root` paths, the scanner and settle rule, streaming upload, tus, the files API, the Library page
+   with uploads.
+3. **Shares and the download** — shares API, argon2id, unlock and sessions, serving and counting, the limiter and
+   locking, the sweeper, the Shares page and New share dialog, the download page.
+4. **Automation and ops** — API tokens, status, the Activity page, built-in TLS, the memory and start-up budgets,
+   the README's Kubernetes example. Release 0.1.0 and the first install.
+
+## Open questions
+
+- **The name** — decided: kipitshare (2026-12-05).
+- **The colour** — decided: sky `#38bdf8`, slot 5.
+- **tus or our own protocol** — decided: tus 1.0 core, creation and termination, implemented here. tusd's module
+  brings its storage backends and hook machinery for four handlers we can write in about 200 lines; an own protocol
+  would be as long and known to no other tool, while tus clients (tus-js-client, rclone's or curl scripts following
+  the spec) work with ours as they are. The browser side is our own `fetch` loop rather than tus-js-client.
+- **Accounts** — decided: the `kipitid/accounts` module alone. It already runs local accounts with kipitid
+  optional, and the setup token makes the first admin, which is the "single local admin" a small install wants.
+- **fsnotify** — dropped for the 5 s rescan (see Library). Say if drops must appear faster than 15 s.
+- **Max downloads as a hard cap?** As written, the limit is checked at unlock and a few sessions open at the same
+  time can each finish. Reserving a slot per open session makes it exact, but then an abandoned session holds a
+  slot for up to 6 h and blocks the recipient's other device.
+- **Where the first install's manifests live** — the homelab ops repo with ArgoCD like kipitchat, or the control
+  panel's own deploy.
