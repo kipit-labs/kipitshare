@@ -1,0 +1,165 @@
+package files
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/kipit-labs/kipitshare/internal/domain"
+)
+
+func open(t *testing.T) (*Volume, string) {
+	t.Helper()
+	dir := t.TempDir()
+	v, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = v.Close() })
+	return v, dir
+}
+
+func write(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func paths(t *testing.T, v *Volume) []string {
+	t.Helper()
+	list, err := v.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range list {
+		out = append(out, e.Path)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// The library lists its files with their paths, inside symlinks too; a symlink pointing out of it and hidden folders
+// never show.
+func TestListStaysInTheLibrary(t *testing.T) {
+	v, dir := open(t)
+	lib := filepath.Join(dir, "library")
+	write(t, filepath.Join(lib, "a.mp4"), "aa")
+	write(t, filepath.Join(lib, "films", "b.mkv"), "bbb")
+	write(t, filepath.Join(lib, ".trash", "c.mp4"), "c")
+	write(t, filepath.Join(dir, "kipitshare.db"), "secret")
+	if err := os.Symlink(filepath.Join(dir, "kipitshare.db"), filepath.Join(lib, "out.db")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/etc", filepath.Join(lib, "etc")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("a.mp4", filepath.Join(lib, "in.mp4")); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := paths(t, v), []string{"a.mp4", "films/b.mkv", "in.mp4"}; !slices.Equal(got, want) {
+		t.Fatalf("List = %v, want %v", got, want)
+	}
+	list, _ := v.List()
+	for _, e := range list {
+		if e.Path == "films/b.mkv" && (e.Size != 3 || e.MTime.IsZero()) {
+			t.Errorf("entry %+v", e)
+		}
+	}
+}
+
+// A path leaving the library, by .., absolutely or through a symlink, is refused and touches nothing.
+func TestRemoveRefusesPathsOut(t *testing.T) {
+	v, dir := open(t)
+	write(t, filepath.Join(dir, "kipitshare.db"), "secret")
+	write(t, filepath.Join(dir, "other", "x"), "x")
+	if err := os.Symlink(filepath.Join(dir, "other"), filepath.Join(dir, "library", "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"../kipitshare.db", "/etc/hosts", filepath.Join(dir, "kipitshare.db"), "link/x", "a/../../kipitshare.db", ""} {
+		if err := v.Remove(p); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("Remove(%q) = %v, want ErrNotFound", p, err)
+		}
+	}
+	for _, p := range []string{"kipitshare.db", "other/x"} {
+		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+			t.Errorf("%s went: %v", p, err)
+		}
+	}
+	write(t, filepath.Join(dir, "library", "films", "a.mp4"), "a")
+	if err := v.Remove("films/a.mp4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Remove("films/a.mp4"); err != nil {
+		t.Errorf("removing a file already gone: %v", err)
+	}
+}
+
+// An incoming file grows by appends and moves into the library under a free name, never over a file.
+func TestIncomingAndPublish(t *testing.T) {
+	v, dir := open(t)
+	write(t, filepath.Join(dir, "library", "a.mp4"), "old")
+	write(t, filepath.Join(dir, "library", "a (2).mp4"), "old")
+	c, err := v.CreateIncoming("01UP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = c.Write([]byte("new"))
+	_ = c.Close()
+	if _, err := v.CreateIncoming("01UP"); err == nil {
+		t.Error("CreateIncoming twice: no error")
+	}
+	c, err = v.AppendIncoming("01UP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = c.Write([]byte("er"))
+	_ = c.Sync()
+	_ = c.Close()
+	if n, err := v.IncomingSize("01UP"); err != nil || n != 5 {
+		t.Fatalf("IncomingSize = %d, %v", n, err)
+	}
+	if ids, _ := v.Incoming(); !slices.Equal(ids, []string{"01UP"}) {
+		t.Errorf("Incoming = %v", ids)
+	}
+	p, err := v.Publish("01UP", "a.mp4")
+	if err != nil || p != "a (3).mp4" {
+		t.Fatalf("Publish = %q, %v", p, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "library", "a (3).mp4")); string(b) != "newer" {
+		t.Errorf("published %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "library", "a.mp4")); string(b) != "old" {
+		t.Errorf("overwrote a.mp4: %q", b)
+	}
+	if ids, _ := v.Incoming(); len(ids) != 0 {
+		t.Errorf("incoming left: %v", ids)
+	}
+	c, _ = v.CreateIncoming("01NOEXT")
+	_ = c.Close()
+	write(t, filepath.Join(dir, "library", "README"), "x")
+	if p, err := v.Publish("01NOEXT", "README"); err != nil || p != "README (2)" {
+		t.Errorf("Publish without extension = %q, %v", p, err)
+	}
+	for _, id := range []string{"../library/a.mp4", "a/b", ".x"} {
+		if _, err := v.AppendIncoming(id); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("AppendIncoming(%q) = %v", id, err)
+		}
+	}
+	if err := v.RemoveIncoming("01NONE"); err != nil {
+		t.Errorf("RemoveIncoming of none: %v", err)
+	}
+	if _, err := v.IncomingSize("01NONE"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("IncomingSize of none: %v", err)
+	}
+	if free, err := v.Free(); err != nil || free <= 0 {
+		t.Errorf("Free = %d, %v", free, err)
+	}
+}
