@@ -63,7 +63,7 @@ func (a *API) mountLibrary(mux *http.ServeMux, lib *library.Service, chunkMax in
 		a.reply(w, http.StatusNoContent, nil, lib.Delete(r.Context(), r.PathValue("id")))
 	})
 
-	mux.HandleFunc("OPTIONS /api/v1/uploads", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("OPTIONS /api/v1/uploads", func(w http.ResponseWriter, _ *http.Request) {
 		h := tus(w)
 		h.Set("Tus-Version", tusVersion)
 		h.Set("Tus-Extension", "creation,termination")
@@ -99,6 +99,8 @@ func (a *API) mountLibrary(mux *http.ServeMux, lib *library.Service, chunkMax in
 		}
 		h.Set("Upload-Offset", strconv.FormatInt(u.Offset, 10))
 		h.Set("Upload-Length", strconv.FormatInt(u.Length, 10))
+		// not tus: the most a PATCH may carry, so the browser client follows KIPITSHARE_CHUNK_MAX
+		h.Set("Kipitshare-Chunk-Max", strconv.FormatInt(chunkMax, 10))
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("PATCH /api/v1/uploads/{id}", func(w http.ResponseWriter, r *http.Request) {
