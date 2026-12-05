@@ -4,7 +4,7 @@ import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 
 /** A page of the admin app still to be built (docs/design.md, Build order): its title and what it will hold. */
-export function Soon({ page, icon }: { page: "shares" | "activity" | "tokens"; icon: LucideIcon }) {
+export function Soon({ page, icon }: { page: "activity" | "tokens"; icon: LucideIcon }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
