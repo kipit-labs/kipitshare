@@ -44,9 +44,9 @@ func Handler() http.Handler {
 	})
 }
 
-// Download serves the download page under /d/: its assets, and its index.html for a share's link, answered 404.
-// shortcut: every link is 404 until shares exist (phase 3), which then pick the status.
-func Download() http.Handler {
+// Download serves the download page under /d/: its assets, and its index.html for a share's link, answered 200 when
+// found says the link has a share to show, else 404 with the same page.
+func Download(found func(*http.Request) bool) http.Handler {
 	dist := sub("download")
 	files := http.FileServerFS(dist)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -69,7 +69,11 @@ func Download() http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		w.WriteHeader(http.StatusNotFound)
+		status := http.StatusNotFound
+		if found(r) {
+			status = http.StatusOK
+		}
+		w.WriteHeader(status)
 		_, _ = w.Write(page)
 	})
 }

@@ -78,6 +78,9 @@ var ownRoutes = map[string]access{
 	"HEAD /api/v1/uploads/{id}":   member,
 	"PATCH /api/v1/uploads/{id}":  member,
 	"DELETE /api/v1/uploads/{id}": member,
+	"GET /api/v1/shares":          member,
+	"POST /api/v1/shares":         member,
+	"DELETE /api/v1/shares/{id}":  member,
 }
 
 func path(pattern string) string {

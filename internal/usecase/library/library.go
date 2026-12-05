@@ -57,7 +57,12 @@ func NewService(repo domain.FileRepository, vol domain.Volume, clock domain.Cloc
 
 func (s *Service) List(ctx context.Context) ([]domain.File, error) { return s.repo.ListFiles(ctx) }
 
-// Delete removes a file from the volume, uploaded or dropped, and from the list.
+// Get is a file not deleted.
+func (s *Service) Get(ctx context.Context, id string) (domain.File, error) {
+	return s.repo.GetFile(ctx, id)
+}
+
+// Delete removes a file from the volume, uploaded or dropped, and from the list; its shares end with it.
 func (s *Service) Delete(ctx context.Context, id string) error {
 	f, err := s.repo.GetFile(ctx, id)
 	if err != nil {
@@ -66,7 +71,6 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	if err := s.vol.Remove(f.Path); err != nil {
 		return err
 	}
-	// Phase 3: the file's shares end here too (file_deleted), in the same step.
 	return s.repo.DeleteFile(ctx, id, s.clock.Now())
 }
 
