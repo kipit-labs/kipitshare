@@ -56,6 +56,40 @@ export type LibraryFile = {
   origin: "upload" | "drop";
   createdAt: string;
   missingAt?: string;
+  /** Its shares not ended. */
+  shares: number;
+};
+
+export type ShareState = "active" | "ended" | "missing" | "locked";
+export type EndReason = "limit" | "expired" | "revoked" | "file_deleted";
+
+/** A share: a link to one file. name is what the recipient sees, the display name or the file's. */
+export type Share = {
+  id: string;
+  url: string;
+  name: string;
+  displayName: string;
+  state: ShareState;
+  endReason?: EndReason;
+  downloads: number;
+  maxDownloads: number | null;
+  password: boolean;
+  expiresAt: string;
+  endedAt?: string;
+  deleteFileOnEnd: boolean;
+  failedAttempts: number;
+  createdAt: string;
+  file: { id: string; path: string; size: number; origin: "upload" | "drop"; missingAt?: string };
+};
+
+/** What a new share asks for; expiresIn in seconds. */
+export type NewShare = {
+  fileId: string;
+  password?: string;
+  maxDownloads?: number;
+  expiresIn: number;
+  deleteFileOnEnd: boolean;
+  displayName?: string;
 };
 
 /** A resumable upload of the signed-in user's, not whole yet. */
@@ -67,4 +101,7 @@ export const api = {
   deleteFile: (id: string) => request<void>(`/v1/files/${id}`, { method: "DELETE" }),
   uploads: () => request<PendingUpload[]>("/v1/uploads"),
   cancelUpload: (id: string) => request<void>(`/v1/uploads/${id}`, { method: "DELETE" }),
+  shares: () => request<Share[]>("/v1/shares?state=all"),
+  createShare: (s: NewShare) => request<Share>("/v1/shares", { method: "POST", body: JSON.stringify(s) }),
+  revokeShare: (id: string) => request<void>(`/v1/shares/${id}`, { method: "DELETE" }),
 };

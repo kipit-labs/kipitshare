@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2, Upload } from "lucide-react";
+import { Share2, Trash2, Upload } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@kipit-labs/kipitidy/badge";
@@ -13,6 +13,8 @@ import { UploadRow } from "@kipit-labs/kipitidy/upload-row";
 
 import { api, type LibraryFile } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+
+import { NewShareDialog } from "../shares/NewShare";
 
 import { useUploads, type Row } from "./uploads";
 
@@ -155,6 +157,7 @@ function Files({ list, bytes }: { list: LibraryFile[]; bytes: (n: number) => str
             <TableHead>{t("library.size")}</TableHead>
             <TableHead>{t("library.origin")}</TableHead>
             <TableHead>{t("library.added")}</TableHead>
+            <TableHead>{t("library.shares")}</TableHead>
             <TableHead className="text-right">{t("library.actions")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -173,7 +176,9 @@ function Files({ list, bytes }: { list: LibraryFile[]; bytes: (n: number) => str
                 <TableCell className="tabular-nums">{bytes(f.size)}</TableCell>
                 <TableCell>{t(`library.from.${f.origin}`)}</TableCell>
                 <TableCell>{added(f)}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="tabular-nums">{f.shares}</TableCell>
+                <TableCell className="text-right whitespace-nowrap">
+                  <ShareFile file={f} />
                   <Delete file={f} />
                 </TableCell>
               </TableRow>
@@ -188,14 +193,31 @@ function Files({ list, bytes }: { list: LibraryFile[]; bytes: (n: number) => str
               <div className="truncate font-medium">{f.path}</div>
               <div className="text-sm text-muted-foreground">
                 {bytes(f.size)} · {t(`library.from.${f.origin}`)}
+                {f.shares > 0 && <> · {t("library.sharesCount", { count: f.shares })}</>}
                 {f.missingAt && <span className="font-semibold text-destructive"> · {t("library.missing")}</span>}
               </div>
             </div>
+            <ShareFile file={f} />
             <Delete file={f} />
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+function ShareFile({ file }: { file: LibraryFile }) {
+  const { t } = useTranslation();
+  if (file.missingAt) return null;
+  return (
+    <NewShareDialog
+      file={file}
+      trigger={
+        <Button variant="ghost" size="icon-sm" aria-label={t("library.shareLabel", { name: file.path })}>
+          <Share2 />
+        </Button>
+      }
+    />
   );
 }
 
@@ -214,7 +236,7 @@ function Delete({ file }: { file: LibraryFile }) {
         </Button>
       }
       title={t("library.deleteTitle", { name: file.path })}
-      description={t("library.deleteDescription")}
+      description={file.shares ? t("library.deleteShares", { count: file.shares }) : t("library.deleteDescription")}
       confirmLabel={t("library.delete")}
       destructive
       onConfirm={() => del.mutate()}

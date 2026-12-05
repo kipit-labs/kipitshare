@@ -1,0 +1,113 @@
+import type { Browser, Page } from "@playwright/test";
+
+import { adminAPI, expect, navTo, offline, test, watch } from "./fixtures";
+
+/** A file of the library, uploaded the way a script does; its name is the test's own. */
+async function upload(baseURL: string | undefined, name: string): Promise<string> {
+  const api = await adminAPI(baseURL);
+  const res = await api.post(`/api/v1/files?name=${encodeURIComponent(name)}`, { data: Buffer.alloc(1500, 7) });
+  expect(res.ok(), "upload").toBeTruthy();
+  const { id } = await res.json();
+  await api.dispose();
+  return id;
+}
+
+/** A recipient: a browser of their own, with no account, at the project's size, in locale. */
+async function recipient(browser: Browser, baseURL: string | undefined, isMobile: boolean, errors: string[], locale = "en-US"): Promise<Page> {
+  const context = await browser.newContext({ baseURL, isMobile, locale, viewport: isMobile ? { width: 390, height: 844 } : undefined });
+  await offline(context);
+  const page = await context.newPage();
+  watch(page, errors);
+  return page;
+}
+
+/** The share's row on desktops, its card on phones. */
+const item = (page: Page, phone: boolean, text: string) => page.getByRole(phone ? "listitem" : "row").filter({ hasText: text });
+
+// The owner shares a file from the library with a password and 3 downloads; the recipient opens the link in a fresh
+// browser, gets the password wrong then right, and downloads; the owner sees the count, then revokes the share and the
+// link stops working.
+test("a file shared with a password is downloaded, counted and revoked", async ({ admin, browser, baseURL, phone, errors }, info) => {
+  const name = `film-${info.project.name}-${info.repeatEachIndex}-${Date.now()}.mkv`;
+  await upload(baseURL, name);
+  await admin.goto("/");
+  await admin.getByRole("button", { name: `Share ${name}` }).click();
+  const dialog = admin.getByRole("dialog", { name: "New share" });
+  await expect(dialog.getByText(name)).toBeVisible();
+  await expect(dialog.getByRole("switch", { name: "Ask for a password" })).toBeChecked();
+  const field = dialog.getByLabel("Password", { exact: true });
+  const generated = await field.inputValue();
+  expect(generated).toMatch(/^[a-z]{4}(-[a-z]{4}){3}$/);
+  await dialog.getByRole("radio", { name: "12 characters" }).click();
+  await expect(field).toHaveValue(/^[a-km-np-zA-HJ-NP-Z2-9]{12}$/);
+  await dialog.getByRole("button", { name: "Generate" }).click();
+  const password = await field.inputValue();
+  await dialog.getByRole("radio", { name: "3", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "7 days" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Delete the file when the share ends" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Create share" }).click();
+
+  const created = admin.getByRole("dialog", { name: "Share created" });
+  const link = (await created.getByText(/\/d\/[\w-]{22}$/).textContent())!;
+  await expect(created.getByText(password, { exact: true })).toBeVisible();
+  await created.getByRole("button", { name: "Done" }).click();
+  await expect(created).toBeHidden();
+
+  const page = await recipient(browser, baseURL, phone, errors);
+  const res = await page.goto(new URL(link).pathname);
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByText("1.5 kB · 3 downloads left")).toBeVisible();
+  await expect(page).toHaveTitle(`${name} · kipitshare`);
+  const pw = page.getByLabel("Password", { exact: true });
+  await pw.fill("not it");
+  await page.getByRole("button", { name: "Download" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Wrong password.");
+  await expect(pw).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(pw).toHaveAttribute("type", "text");
+  await pw.fill(password);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download" }).click();
+  expect((await download).suggestedFilename()).toBe(name);
+  await expect(page.getByText("If the download stops, tap Download again: it picks up where it stopped.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download" })).toBeVisible();
+
+  await navTo(admin, "Shares");
+  await expect(item(admin, phone, name)).toContainText("1 of 3");
+  await expect(item(admin, phone, name)).toContainText("Active");
+  await item(admin, phone, name).getByRole("button", { name: `Revoke ${name}` }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
+  await expect(item(admin, phone, name)).toBeHidden();
+  await admin.getByRole("radio", { name: /^Ended/ }).click();
+  await expect(item(admin, phone, name)).toContainText("Ended · revoked");
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "This link doesn't work", level: 1 })).toBeVisible();
+  await page.context().close();
+});
+
+test.describe("in French", () => {
+  // A share without a password, opened by a recipient whose browser speaks French: one tap downloads.
+  test("a share without a password downloads in one tap", async ({ browser, baseURL, isMobile, errors }, info) => {
+    const name = `rapport-${info.project.name}-${info.repeatEachIndex}-${Date.now()}.pdf`;
+    const fileId = await upload(baseURL, name);
+    const api = await adminAPI(baseURL);
+    const res = await api.post("/api/v1/shares", { data: { fileId, maxDownloads: 1, expiresIn: 86400, displayName: "Le rapport" } });
+    expect(res.status()).toBe(201);
+    const { url } = await res.json();
+    await api.dispose();
+
+    const page = await recipient(browser, baseURL, isMobile, errors, "fr-FR");
+    await page.goto(new URL(url).pathname);
+    await expect(page.getByRole("heading", { name: "Le rapport", level: 1 })).toBeVisible();
+    await expect(page.getByText(/^1,5\sko · 1 téléchargement restant$/)).toBeVisible();
+    await expect(page.getByText(/^Disponible jusqu'au /)).toBeVisible();
+    await expect(page.getByLabel("Mot de passe")).toHaveCount(0);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Télécharger" }).click();
+    expect((await download).suggestedFilename()).toBe(name);
+    await expect(page.getByRole("link", { name: "Télécharger" })).toBeVisible();
+    await page.context().close();
+  });
+});

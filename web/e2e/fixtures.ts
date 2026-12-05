@@ -95,7 +95,8 @@ export async function offline(context: BrowserContext) {
   );
 }
 
-function watch(page: Page, errors: string[]) {
+/** Collects page's uncaught errors in errors. */
+export function watch(page: Page, errors: string[]) {
   page.on("pageerror", (e) => {
     if (!cancelledByNavigation.test(e.message)) errors.push(e.message);
   });

@@ -17,7 +17,7 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
   }
 
   for (const [name, heading, empty] of [
-    ["Shares", "Shares", "No shares yet"],
+    ["Shares", "Shares", "Each share is a link to one file"], // shares are the instance's: other tests' show here
     ["Activity", "Activity", "Nothing happened yet"],
     ["API tokens", "API tokens", "No tokens yet"],
   ]) {

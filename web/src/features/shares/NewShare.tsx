@@ -1,0 +1,273 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@kipit-labs/kipitidy/button";
+import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
+import { CopyField } from "@kipit-labs/kipitidy/copy-button";
+import { Input } from "@kipit-labs/kipitidy/input";
+import { Label } from "@kipit-labs/kipitidy/label";
+import {
+  ResponsiveSheet,
+  ResponsiveSheetContent,
+  ResponsiveSheetDescription,
+  ResponsiveSheetFooter,
+  ResponsiveSheetHeader,
+  ResponsiveSheetTitle,
+  ResponsiveSheetTrigger,
+} from "@kipit-labs/kipitidy/responsive-sheet";
+import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@kipit-labs/kipitidy/select";
+import { Switch } from "@kipit-labs/kipitidy/switch";
+
+import { api, type LibraryFile, type Share } from "@/lib/api";
+
+import { generatePassword, type PasswordKind } from "./password";
+
+const DAY = 86_400;
+const LIMITS = ["1", "3", "10", "unlimited", "other"] as const;
+const ENDS = [1, 7, 30] as const;
+
+/** The New share dialog, opened by trigger: the form, then the link and the password, shown this once. file is the
+ * file to share, else the dialog asks for one. */
+export function NewShareDialog({ file, trigger }: { file?: LibraryFile; trigger: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [created, setCreated] = useState<{ share: Share; password: string }>();
+  const { t } = useTranslation();
+  return (
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setCreated(undefined);
+      }}
+    >
+      <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>
+      <ResponsiveSheetContent className="max-h-[90svh]">
+        {created ? (
+          <Created {...created} onDone={() => setOpen(false)} />
+        ) : (
+          <>
+            <ResponsiveSheetHeader>
+              <ResponsiveSheetTitle>{t("shares.new")}</ResponsiveSheetTitle>
+              <ResponsiveSheetDescription>{t("shares.newDescription")}</ResponsiveSheetDescription>
+            </ResponsiveSheetHeader>
+            <ShareForm file={file} onCreated={(share, password) => setCreated({ share, password })} />
+          </>
+        )}
+      </ResponsiveSheetContent>
+    </ResponsiveSheet>
+  );
+}
+
+function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Share, password: string) => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const id = useId();
+  const files = useQuery({ queryKey: ["files"], queryFn: api.files, enabled: !file });
+  const choices = (files.data ?? []).filter((f) => !f.missingAt);
+  const [fileId, setFileId] = useState(file?.id ?? "");
+  const chosen = file ?? choices.find((f) => f.id === fileId);
+  const [name, setName] = useState("");
+  const [locked, setLocked] = useState(true);
+  const [kind, setKind] = useState<PasswordKind>("words");
+  const [password, setPassword] = useState(() => generatePassword("words"));
+  const [limit, setLimit] = useState<(typeof LIMITS)[number]>("1");
+  const [other, setOther] = useState("5");
+  const [days, setDays] = useState("7");
+  const [del, setDel] = useState<boolean>();
+  const deleteOnEnd = del ?? chosen?.origin === "upload";
+  const max = limit === "unlimited" ? undefined : Number(limit === "other" ? other : limit);
+
+  const create = useMutation({
+    mutationFn: () =>
+      api.createShare({
+        fileId: chosen!.id,
+        displayName: name.trim() || undefined,
+        password: locked ? password : undefined,
+        maxDownloads: max,
+        expiresIn: Number(days) * DAY,
+        deleteFileOnEnd: deleteOnEnd,
+      }),
+    meta: { error: t("shares.createFailed") },
+    onSuccess: (share) => {
+      void qc.invalidateQueries({ queryKey: ["shares"] });
+      void qc.invalidateQueries({ queryKey: ["files"] });
+      onCreated(share, locked ? password : "");
+    },
+  });
+  const fileName = chosen?.path.split("/").pop() ?? "";
+  const valid = !!chosen && (!locked || password !== "") && (max === undefined || (Number.isInteger(max) && max >= 1));
+
+  return (
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) create.mutate();
+      }}
+    >
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-1">
+      <div className="space-y-2">
+        {file ? (
+          <>
+            <p className="text-sm font-medium">{t("shares.file")}</p>
+            <p className="truncate text-sm">{file.path}</p>
+          </>
+        ) : (
+          <>
+          <Label htmlFor={`${id}-file`}>{t("shares.file")}</Label>
+          <Select value={fileId} onValueChange={setFileId}>
+            <SelectTrigger id={`${id}-file`} className="w-full">
+              <SelectValue placeholder={t("shares.pickFile")} />
+            </SelectTrigger>
+            <SelectContent>
+              {choices.map((f) => (
+                <SelectItem key={f.id} value={f.id}>
+                  {f.path}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          </>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-name`}>{t("shares.displayName")}</Label>
+        <Input id={`${id}-name`} value={name} maxLength={255} placeholder={fileName} onChange={(e) => setName(e.target.value)} />
+        <p className="text-xs text-muted-foreground">{t("shares.displayNameHint")}</p>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={`${id}-locked`}>{t("shares.usePassword")}</Label>
+          <Switch id={`${id}-locked`} checked={locked} onCheckedChange={setLocked} />
+        </div>
+        {locked && (
+          <>
+            <div className="flex gap-2">
+              <Input
+                aria-label={t("shares.password")}
+                value={password}
+                maxLength={256}
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono"
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <Button type="button" variant="outline" onClick={() => setPassword(generatePassword(kind))}>
+                {t("shares.generate")}
+              </Button>
+            </div>
+            <Segmented
+              size="sm"
+              aria-label={t("shares.passwordKind")}
+              value={kind}
+              onValueChange={(v) => {
+                setKind(v as PasswordKind);
+                setPassword(generatePassword(v as PasswordKind));
+              }}
+            >
+              <SegmentedItem value="words">{t("shares.words")}</SegmentedItem>
+              <SegmentedItem value="chars">{t("shares.chars")}</SegmentedItem>
+            </Segmented>
+          </>
+        )}
+      </div>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">{t("shares.maxDownloads")}</legend>
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented aria-label={t("shares.maxDownloads")} value={limit} onValueChange={(v) => setLimit(v as typeof limit)}>
+            {LIMITS.map((l) => (
+              <SegmentedItem key={l} value={l}>
+                {l === "unlimited" ? t("shares.unlimited") : l === "other" ? t("shares.other") : l}
+              </SegmentedItem>
+            ))}
+          </Segmented>
+          {limit === "other" && (
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
+              aria-label={t("shares.downloadsCount")}
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+              className="w-24"
+            />
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">{t("shares.endsIn")}</legend>
+        <Segmented aria-label={t("shares.endsIn")} value={days} onValueChange={setDays}>
+          {ENDS.map((d) => (
+            <SegmentedItem key={d} value={String(d)}>
+              {t("shares.days", { count: d })}
+            </SegmentedItem>
+          ))}
+        </Segmented>
+      </fieldset>
+
+      <CheckboxField
+        label={t("shares.deleteOnEnd")}
+        description={t("shares.deleteOnEndHint")}
+        checked={deleteOnEnd}
+        onCheckedChange={setDel}
+      />
+      </div>
+
+      <ResponsiveSheetFooter>
+        <Button type="submit" disabled={!valid} loading={create.isPending}>
+          {t("shares.create")}
+        </Button>
+      </ResponsiveSheetFooter>
+    </form>
+  );
+}
+
+function Created({ share, password, onDone }: { share: Share; password: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const both = password ? t("shares.both", { url: share.url, password }) : share.url;
+  return (
+    <>
+      <ResponsiveSheetHeader>
+        <ResponsiveSheetTitle>{t("shares.created")}</ResponsiveSheetTitle>
+        <ResponsiveSheetDescription>
+          {password ? t("shares.createdDescription") : t("shares.createdNoPassword")}
+        </ResponsiveSheetDescription>
+      </ResponsiveSheetHeader>
+      <div className="space-y-4 px-4">
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">{t("shares.link")}</p>
+          <CopyField value={share.url} label={t("shares.copyLink", { name: share.name })} />
+        </div>
+        {password && (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">{t("shares.password")}</p>
+            <CopyField value={password} label={t("shares.copyPassword")} />
+          </div>
+        )}
+      </div>
+      <ResponsiveSheetFooter>
+        {password && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              void navigator.clipboard.writeText(both);
+              setCopied(true);
+            }}
+          >
+            {copied ? <Check /> : <Copy />}
+            {copied ? t("shares.copiedBoth") : t("shares.copyBoth")}
+          </Button>
+        )}
+        <Button onClick={onDone}>{t("shares.done")}</Button>
+      </ResponsiveSheetFooter>
+    </>
+  );
+}
