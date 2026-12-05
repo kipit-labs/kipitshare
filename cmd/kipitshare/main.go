@@ -73,7 +73,7 @@ func serve() error {
 	if err != nil {
 		return err
 	}
-	defer app.close()
+	defer func() { _ = app.close() }()
 	servers := []*http.Server{server(ctx, cfg.Addr, app.both)}
 	serves := []string{"all"}
 	if cfg.AdminAddr != "" {
