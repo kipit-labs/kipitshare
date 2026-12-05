@@ -1,0 +1,259 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/uptrace/bun"
+
+	"github.com/kipit-labs/kipitshare/internal/domain"
+	"github.com/kipit-labs/kipitshare/internal/ids"
+)
+
+var _ domain.ShareRepository = (*Store)(nil)
+
+type shareRow struct {
+	bun.BaseModel `bun:"table:shares,alias:s"`
+
+	ID              string `bun:"id,pk"`
+	FileID          string
+	CreatedBy       string `bun:",nullzero"`
+	DisplayName     string
+	PasswordHash    string
+	MaxDownloads    *int
+	Downloads       int `bun:",notnull"`
+	ExpiresAt       time.Time
+	DeleteFileOnEnd bool `bun:",notnull"`
+	EndedAt         *time.Time
+	EndReason       string `bun:",notnull"`
+	FailedAttempts  int    `bun:",notnull"`
+	LockedAt        *time.Time
+	CreatedAt       time.Time
+	File            *fileRow `bun:"rel:belongs-to,join:file_id=id"`
+}
+
+func (r shareRow) domain() domain.Share {
+	s := domain.Share{ID: r.ID, FileID: r.FileID, CreatedBy: r.CreatedBy, DisplayName: r.DisplayName, PasswordHash: r.PasswordHash,
+		MaxDownloads: r.MaxDownloads, Downloads: r.Downloads, ExpiresAt: r.ExpiresAt, DeleteFileOnEnd: r.DeleteFileOnEnd, EndedAt: r.EndedAt,
+		EndReason: domain.EndReason(r.EndReason), FailedAttempts: r.FailedAttempts, LockedAt: r.LockedAt, CreatedAt: r.CreatedAt}
+	if r.File != nil {
+		s.File = r.File.domain()
+	}
+	return s
+}
+
+type sessionDLRow struct {
+	bun.BaseModel `bun:"table:download_sessions,alias:ds"`
+
+	ID         string `bun:"id,pk"`
+	TokenHash  string
+	ShareID    string
+	IP         string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	LastUsedAt time.Time
+	CountedAt  *time.Time
+}
+
+type eventRow struct {
+	bun.BaseModel `bun:"table:events,alias:e"`
+
+	ID      string `bun:"id,pk"`
+	Kind    string
+	ShareID string
+	FileID  string
+	IP      string
+	Detail  string
+	At      time.Time
+}
+
+// event writes e in the change it records.
+func event(ctx context.Context, db bun.IDB, e domain.Event) error {
+	row := eventRow{ID: ids.New(), Kind: string(e.Kind), ShareID: e.ShareID, FileID: e.FileID, IP: e.IP, Detail: e.Detail, At: stamp(e.At)}
+	_, err := db.NewInsert().Model(&row).Exec(ctx)
+	return err
+}
+
+func (s *Store) AddShare(ctx context.Context, sh domain.Share) error {
+	row := shareRow{ID: sh.ID, FileID: sh.FileID, CreatedBy: sh.CreatedBy, DisplayName: sh.DisplayName, PasswordHash: sh.PasswordHash,
+		MaxDownloads: sh.MaxDownloads, ExpiresAt: stamp(sh.ExpiresAt), DeleteFileOnEnd: sh.DeleteFileOnEnd, CreatedAt: stamp(sh.CreatedAt)}
+	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
+	return mapErr(err)
+}
+
+func (s *Store) GetShare(ctx context.Context, id string) (domain.Share, error) {
+	var r shareRow
+	err := s.db.NewSelect().Model(&r).Relation("File").Where("s.id = ?", id).Scan(ctx)
+	return r.domain(), mapErr(err)
+}
+
+func (s *Store) ListShares(ctx context.Context) ([]domain.Share, error) {
+	var rows []shareRow
+	err := s.db.NewSelect().Model(&rows).Relation("File").Order("s.created_at DESC", "s.id DESC").Scan(ctx)
+	out := make([]domain.Share, len(rows))
+	for i, r := range rows {
+		out[i] = r.domain()
+	}
+	return out, mapErr(err)
+}
+
+// end ends the shares q picks among those still on, for reason at at, with their events. ended_at is at, or the
+// share's own end date for expired ones.
+func end(ctx context.Context, tx bun.Tx, q func(*bun.UpdateQuery) *bun.UpdateQuery, reason domain.EndReason, at time.Time) error {
+	var ended []struct {
+		ID     string
+		FileID string
+	}
+	upd := tx.NewUpdate().Model((*shareRow)(nil)).Set("end_reason = ?", reason).Where("ended_at IS NULL")
+	if reason == domain.EndExpired {
+		upd = upd.Set("ended_at = expires_at")
+	} else {
+		upd = upd.Set("ended_at = ?", stamp(at))
+	}
+	if err := q(upd).Returning("id, file_id").Scan(ctx, &ended); err != nil {
+		return err
+	}
+	for _, e := range ended {
+		if err := event(ctx, tx, domain.Event{Kind: domain.EventEnded, ShareID: e.ID, FileID: e.FileID, Detail: string(reason), At: at}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) EndShare(ctx context.Context, id string, reason domain.EndReason, at time.Time) error {
+	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if n, err := tx.NewSelect().Model((*shareRow)(nil)).Where("id = ?", id).Count(ctx); err != nil || n == 0 {
+			return errors.Join(err, domain.ErrNotFound)
+		}
+		return end(ctx, tx, func(q *bun.UpdateQuery) *bun.UpdateQuery { return q.Where("id = ?", id) }, reason, at)
+	}))
+}
+
+func (s *Store) EndExpired(ctx context.Context, now time.Time) error {
+	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		return end(ctx, tx, func(q *bun.UpdateQuery) *bun.UpdateQuery { return q.Where("expires_at <= ?", stamp(now)) }, domain.EndExpired, now)
+	}))
+}
+
+func (s *Store) FailPassword(ctx context.Context, id, ip string, at time.Time) (bool, error) {
+	var locked bool
+	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		var r shareRow
+		err := tx.NewUpdate().Model(&r).
+			Set("failed_attempts = failed_attempts + 1").
+			Set("locked_at = CASE WHEN locked_at IS NULL AND failed_attempts + 1 >= ? THEN ? ELSE locked_at END", domain.LockAfter, stamp(at)).
+			Where("id = ?", id).Returning("file_id, failed_attempts, locked_at").Scan(ctx)
+		if err != nil {
+			return err
+		}
+		locked = r.LockedAt != nil
+		e := domain.Event{Kind: domain.EventWrongPassword, ShareID: id, FileID: r.FileID, IP: ip, At: at}
+		if err := event(ctx, tx, e); err != nil {
+			return err
+		}
+		if r.FailedAttempts == domain.LockAfter {
+			e.Kind = domain.EventLocked
+			return event(ctx, tx, e)
+		}
+		return nil
+	})
+	return locked, mapErr(err)
+}
+
+// on is the SQL for a share still on: not ended, not past its end date.
+const on = "ended_at IS NULL AND expires_at > ?"
+
+func (s *Store) FilesToDelete(ctx context.Context, now time.Time) ([]domain.File, error) {
+	var rows []fileRow
+	err := s.db.NewSelect().Model(&rows).Where("f.deleted_at IS NULL").
+		Where("NOT EXISTS (SELECT 1 FROM shares WHERE file_id = f.id AND "+on+")", stamp(now)).
+		Where("NOT EXISTS (SELECT 1 FROM download_sessions AS d JOIN shares AS o ON o.id = d.share_id WHERE o.file_id = f.id AND d.expires_at > ?)", stamp(now)).
+		Where("(SELECT delete_file_on_end FROM shares WHERE file_id = f.id ORDER BY COALESCE(ended_at, expires_at) DESC, id DESC LIMIT 1) = 1").
+		Scan(ctx)
+	out := make([]domain.File, len(rows))
+	for i, r := range rows {
+		out[i] = r.domain()
+	}
+	return out, mapErr(err)
+}
+
+func (s *Store) ActiveShares(ctx context.Context, now, since time.Time) (int, error) {
+	n, err := s.db.NewSelect().Model((*shareRow)(nil)).
+		Where("(s."+on+" AND s.locked_at IS NULL AND (SELECT missing_at FROM files WHERE id = s.file_id) IS NULL)"+
+			" OR EXISTS (SELECT 1 FROM download_sessions WHERE share_id = s.id AND last_used_at > ?)", stamp(now), stamp(since)).
+		Count(ctx)
+	return n, mapErr(err)
+}
+
+func (s *Store) AddDownloadSession(ctx context.Context, d domain.DownloadSession) error {
+	row := sessionDLRow{ID: d.ID, TokenHash: d.TokenHash, ShareID: d.ShareID, IP: d.IP, CreatedAt: stamp(d.CreatedAt),
+		ExpiresAt: stamp(d.ExpiresAt), LastUsedAt: stamp(d.LastUsedAt)}
+	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
+	return mapErr(err)
+}
+
+func (s *Store) DownloadSession(ctx context.Context, shareID, tokenHash string, now time.Time) (domain.DownloadSession, error) {
+	var r sessionDLRow
+	err := s.db.NewSelect().Model(&r).Where("share_id = ? AND token_hash = ? AND expires_at > ?", shareID, tokenHash, stamp(now)).Scan(ctx)
+	return domain.DownloadSession{ID: r.ID, TokenHash: r.TokenHash, ShareID: r.ShareID, IP: r.IP, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt,
+		LastUsedAt: r.LastUsedAt, CountedAt: r.CountedAt}, mapErr(err)
+}
+
+func (s *Store) TouchDownloadSession(ctx context.Context, id string, used, expires time.Time) error {
+	return affected(s.db.NewUpdate().Model((*sessionDLRow)(nil)).Set("last_used_at = ?, expires_at = ?", stamp(used), stamp(expires)).
+		Where("id = ?", id).Exec(ctx))
+}
+
+func (s *Store) CountDownload(ctx context.Context, id, ip string, at time.Time) (bool, error) {
+	var counted bool
+	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		var shareID string
+		err := tx.NewUpdate().Model((*sessionDLRow)(nil)).Set("counted_at = ?", stamp(at)).Where("id = ? AND counted_at IS NULL", id).
+			Returning("share_id").Scan(ctx, &shareID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // counted before
+		}
+		if err != nil {
+			return err
+		}
+		counted = true
+		var r shareRow
+		if err := tx.NewUpdate().Model(&r).Set("downloads = downloads + 1").Where("id = ?", shareID).
+			Returning("file_id, downloads, max_downloads").Scan(ctx); err != nil {
+			return err
+		}
+		if err := event(ctx, tx, domain.Event{Kind: domain.EventDownload, ShareID: shareID, FileID: r.FileID, IP: ip, At: at}); err != nil {
+			return err
+		}
+		if r.MaxDownloads == nil || r.Downloads < *r.MaxDownloads {
+			return nil
+		}
+		return end(ctx, tx, func(q *bun.UpdateQuery) *bun.UpdateQuery { return q.Where("id = ?", shareID) }, domain.EndLimit, at)
+	})
+	return counted, mapErr(err)
+}
+
+func (s *Store) Forget(ctx context.Context, sessions, events time.Time) error {
+	if _, err := s.db.NewDelete().Model((*sessionDLRow)(nil)).Where("expires_at < ?", stamp(sessions)).Exec(ctx); err != nil {
+		return mapErr(err)
+	}
+	_, err := s.db.NewDelete().Model((*eventRow)(nil)).Where("at < ?", stamp(events)).Exec(ctx)
+	return mapErr(err)
+}
+
+func (s *Store) ListEvents(ctx context.Context, before string, limit int) ([]domain.Event, error) {
+	var rows []eventRow
+	q := s.db.NewSelect().Model(&rows).Order("id DESC").Limit(limit)
+	if before != "" {
+		q = q.Where("id < ?", before)
+	}
+	err := q.Scan(ctx)
+	out := make([]domain.Event, len(rows))
+	for i, r := range rows {
+		out[i] = domain.Event{ID: r.ID, Kind: domain.EventKind(r.Kind), ShareID: r.ShareID, FileID: r.FileID, IP: r.IP, Detail: r.Detail, At: r.At}
+	}
+	return out, mapErr(err)
+}

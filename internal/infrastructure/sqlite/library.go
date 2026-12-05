@@ -63,18 +63,46 @@ func (s *Store) GetFile(ctx context.Context, id string) (domain.File, error) {
 func (s *Store) AddFile(ctx context.Context, f domain.File) error {
 	row := fileRow{ID: f.ID, Path: f.Path, Size: f.Size, MTime: stamp(f.MTime), Origin: string(f.Origin), CreatedAt: stamp(f.CreatedAt),
 		MissingAt: tsp(f.MissingAt)}
-	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
-	return mapErr(err)
+	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
+			return err
+		}
+		return event(ctx, tx, domain.Event{Kind: domain.EventKind(f.Origin), FileID: f.ID, Detail: f.Path, At: f.CreatedAt})
+	}))
 }
 
+// SetMissing writes the event of a file going missing; one coming back writes none.
 func (s *Store) SetMissing(ctx context.Context, id string, at *time.Time) error {
-	return affected(s.db.NewUpdate().Model((*fileRow)(nil)).Set("missing_at = ?", tsp(at)).
-		Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		err := affected(tx.NewUpdate().Model((*fileRow)(nil)).Set("missing_at = ?", tsp(at)).
+			Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+		if err != nil || at == nil {
+			return err
+		}
+		return event(ctx, tx, domain.Event{Kind: domain.EventMissing, FileID: id, At: *at})
+	})
 }
 
+// DeleteFile ends the file's shares still on (file_deleted) in the same step.
 func (s *Store) DeleteFile(ctx context.Context, id string, at time.Time) error {
-	return affected(s.db.NewUpdate().Model((*fileRow)(nil)).Set("deleted_at = ?", stamp(at)).
-		Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		err := affected(tx.NewUpdate().Model((*fileRow)(nil)).Set("deleted_at = ?", stamp(at)).
+			Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
+		if err != nil {
+			return err
+		}
+		var ended []string
+		if err := tx.NewUpdate().Model((*shareRow)(nil)).Set("ended_at = ?, end_reason = ?", stamp(at), domain.EndFileDeleted).
+			Where("file_id = ? AND ended_at IS NULL", id).Returning("id").Scan(ctx, &ended); err != nil {
+			return mapErr(err)
+		}
+		for _, sid := range ended {
+			if err := event(ctx, tx, domain.Event{Kind: domain.EventEnded, ShareID: sid, FileID: id, Detail: string(domain.EndFileDeleted), At: at}); err != nil {
+				return err
+			}
+		}
+		return event(ctx, tx, domain.Event{Kind: domain.EventDelete, FileID: id, At: at})
+	})
 }
 
 func (s *Store) AddUpload(ctx context.Context, u domain.Upload) error {
