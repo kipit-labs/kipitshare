@@ -85,6 +85,9 @@ func TestTusContract(t *testing.T) {
 	if w := patch(a, ana, loc, 0, strings.Repeat("x", 1<<20+1)); w.Code != http.StatusRequestEntityTooLarge || code(t, w) != "chunk_too_large" {
 		t.Errorf("chunk too large: %d %s", w.Code, w.Body)
 	}
+	if w := send(a, "PATCH", loc, ana, strings.NewReader("x"), map[string]string{"Content-Type": "application/offset+octet-stream"}); w.Code != http.StatusBadRequest {
+		t.Errorf("no offset: %d %s", w.Code, w.Body)
+	}
 	if w := patch(a, ana, loc, 0, "hello"); w.Code != http.StatusNoContent || w.Header().Get("Upload-Offset") != "5" || w.Header().Get("Kipitshare-File") != "" {
 		t.Fatalf("first chunk: %d %v %s", w.Code, w.Header(), w.Body)
 	}
@@ -93,7 +96,8 @@ func TestTusContract(t *testing.T) {
 	}
 
 	w = send(a, "HEAD", loc, ana, nil, map[string]string{"Tus-Resumable": "1.0.0"})
-	if w.Code != http.StatusOK || w.Header().Get("Upload-Offset") != "5" || w.Header().Get("Upload-Length") != "10" {
+	if w.Code != http.StatusOK || w.Header().Get("Upload-Offset") != "5" || w.Header().Get("Upload-Length") != "10" ||
+		w.Header().Get("Kipitshare-Chunk-Max") != "1048576" {
 		t.Fatalf("head: %d %v", w.Code, w.Header())
 	}
 	bob := member(t, a, "bob@b.c", "Bob")
@@ -141,6 +145,18 @@ func TestTusContract(t *testing.T) {
 	}
 	if w := send(a, "HEAD", loc, ana, nil, nil); w.Code != http.StatusNotFound {
 		t.Errorf("terminated upload: %d", w.Code)
+	}
+}
+
+// A chunk sent without its length is cut at the chunk size: what arrived stays, the client asks for the offset.
+func TestTusChunkWithoutLength(t *testing.T) {
+	a := newAPI(t)
+	ana := member(t, a, "ana@b.c", "Ana")
+	w := send(a, "POST", "/api/v1/uploads", ana, nil, map[string]string{"Upload-Length": strconv.Itoa(2 << 20), "Upload-Metadata": meta("big.bin")})
+	body := io.MultiReader(strings.NewReader(strings.Repeat("x", 1<<20+1))) // no length: chunked
+	w = send(a, "PATCH", w.Header().Get("Location"), ana, body, map[string]string{"Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"})
+	if w.Code != http.StatusRequestEntityTooLarge || code(t, w) != "chunk_too_large" || w.Header().Get("Upload-Offset") != strconv.Itoa(1<<20) {
+		t.Errorf("chunked, too large: %d %v %s", w.Code, w.Header(), w.Body)
 	}
 }
 
