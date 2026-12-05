@@ -195,3 +195,34 @@ func TestRefusals(t *testing.T) {
 		t.Error("Open on a file: no error")
 	}
 }
+
+// A file opens for reading inside the library only: .., absolute paths and symlinks pointing out are not found, and the
+// file comes as an *os.File, so a response sends it by sendfile.
+func TestOpenStaysInTheLibrary(t *testing.T) {
+	v, dir := open(t)
+	write(t, filepath.Join(dir, "kipitshare.db"), "secret")
+	write(t, filepath.Join(dir, "other", "x"), "x")
+	write(t, filepath.Join(dir, "library", "films", "a.mp4"), "movie")
+	if err := os.Symlink(filepath.Join(dir, "other"), filepath.Join(dir, "library", "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"../kipitshare.db", "/etc/hosts", filepath.Join(dir, "kipitshare.db"), "link/x", "films/../../kipitshare.db", "", "nope"} {
+		if f, err := v.Open(p); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("Open(%q) = %v, want ErrNotFound", p, err)
+			if f != nil {
+				_ = f.Close()
+			}
+		}
+	}
+	f, err := v.Open("films/a.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, ok := f.(*os.File); !ok {
+		t.Errorf("Open gives %T, want *os.File", f)
+	}
+	if info, err := f.Stat(); err != nil || info.Size() != 5 {
+		t.Errorf("stat: %v %v", info, err)
+	}
+}
