@@ -7,7 +7,7 @@ import { expect, home, mainNav, navTo, test } from "./fixtures";
 test("the shell leads to every page in both layouts", async ({ page, account: _, phone }) => {
   await expect(home(page)).toBeVisible();
   await expect(page).toHaveTitle("Library · kipitshare");
-  await expect(page.getByText("No files yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
   const tabs = mainNav(page).getByRole("link");
   if (phone) {
     await expect(tabs).toHaveText(["Library", "Shares", "Activity"]);
