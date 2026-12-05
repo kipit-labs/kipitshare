@@ -30,6 +30,9 @@ type Config struct {
 	RegistrationEnabled bool
 	// AppURL is the public URL, used in invite links.
 	AppURL string
+	// PublicURL is where recipients open share links (KIPITSHARE_PUBLIC_URL, AppURL by default): links are
+	// PublicURL/d/{id}, and their cookies are Secure when it is https.
+	PublicURL string
 	// CookieSecure marks the session cookie Secure (__Host-) and turns on HSTS: on by default with an https AppURL.
 	CookieSecure bool
 	// RealIPHeader is the header a reverse proxy puts the client IP in, e.g.
@@ -69,6 +72,7 @@ func Load() (Config, error) {
 		SetupToken:          env("KIPITSHARE_SETUP_TOKEN", ""),
 		RegistrationEnabled: env("KIPITSHARE_REGISTRATION_ENABLED", "false") == "true",
 		AppURL:              appURL,
+		PublicURL:           strings.TrimRight(env("KIPITSHARE_PUBLIC_URL", appURL), "/"),
 		CookieSecure:        env("KIPITSHARE_COOKIE_SECURE", strconv.FormatBool(strings.HasPrefix(appURL, "https://"))) == "true",
 		RealIPHeader:        strings.TrimSpace(env("KIPITSHARE_REAL_IP_HEADER", "")),
 		TrustedProxies:      prefixes(env("KIPITSHARE_TRUSTED_PROXIES", "")),
