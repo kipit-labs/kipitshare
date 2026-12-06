@@ -12,7 +12,9 @@
     "tokens": "API tokens",
     "accounts": "Accounts",
     "settings": "Account",
-    "admin": "Members and invites"
+    "admin": "Members and invites",
+    "locked_one": "{{count}} locked",
+    "locked_other": "{{count}} locked"
   },
   "library": {
     "title": "Library",
@@ -96,7 +98,6 @@
     "copyPassword": "Copy the password",
     "copyBoth": "Copy both",
     "copiedBoth": "Copied",
-    "both": "Link: {{url}}\nPassword: {{password}}",
     "done": "Done",
     "show": "Show",
     "tab": {
@@ -135,19 +136,76 @@
     "revokeLabel": "Revoke {{name}}",
     "revokeTitle": "Revoke {{name}}?",
     "revokeDescription": "The link stops working at once; a download under way stops at its next request.",
-    "usePassword": "Ask for a password"
+    "usePassword": "Ask for a password",
+    "bothPreview": "“Copy both” copies:",
+    "unlimitedDownloads": "unlimited downloads",
+    "nDownloads_one": "{{count}} download",
+    "nDownloads_other": "{{count}} downloads",
+    "until": "until {{date}}",
+    "passwordLine": "Password: {{password}}",
+    "fileAfter": "File after",
+    "fileDeleted": "Deleted",
+    "fileKept": "Kept",
+    "lockedOne": "“{{name}}” is locked after too many wrong passwords: its link no longer works. Revoke it and make a new share if they still need the file."
   },
   "activity": {
     "title": "Activity",
     "description": "Downloads, shares ending, wrong passwords and files coming and going.",
     "empty": "Nothing happened yet",
-    "emptyDescription": "What happens to files and shares will be listed here."
+    "emptyDescription": "What happens to files and shares will be listed here.",
+    "event": "Event",
+    "ip": "IP address",
+    "when": "When",
+    "older": "Show older",
+    "goneShare": "A removed share",
+    "goneFile": "A removed file",
+    "events": {
+      "upload": "{{name}} uploaded",
+      "drop": "{{name}} dropped into the library",
+      "missing": "{{name}} went missing from the volume",
+      "delete": "{{name}} deleted",
+      "download": "{{name}} downloaded",
+      "ended": "{{name}} ended",
+      "wrong_password": "Wrong password for {{name}}",
+      "locked": "{{name}} locked after too many wrong passwords"
+    },
+    "reason": {
+      "limit": "limit reached",
+      "expired": "expired",
+      "revoked": "revoked",
+      "file_deleted": "file deleted"
+    }
   },
   "tokens": {
     "title": "API tokens",
     "description": "Tokens let scripts upload files and make shares, without access to accounts.",
     "empty": "No tokens yet",
-    "emptyDescription": "Create one for a script that uploads files or makes shares."
+    "emptyDescription": "Create one for a script that uploads files or makes shares.",
+    "new": "New token",
+    "newDescription": "A script uses it to upload files and make shares, as you.",
+    "name": "Name",
+    "namePlaceholder": "converter",
+    "create": "Create token",
+    "createFailed": "Couldn't create the token",
+    "made": "Token created",
+    "madeDescription": "Copy it now: it is shown only this once. Scripts send it as Authorization: Bearer <token>.",
+    "copy": "Copy the token",
+    "createdBy": "Created by",
+    "created": "Created",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke {{name}}",
+    "revokeTitle": "Revoke {{name}}?",
+    "revokeDescription": "Scripts using it are refused from their next request. This can't be undone.",
+    "scope": "A token reaches the files, the uploads, the shares and the status, never the accounts, the activity or other tokens."
+  },
+  "status": {
+    "shares_one": "{{count}} active share",
+    "shares_other": "{{count}} active shares",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "room": "{{used}} used, {{free}} free"
   },
   "errors": {
     "generic": "Something went wrong",

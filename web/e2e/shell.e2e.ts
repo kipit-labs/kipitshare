@@ -18,8 +18,8 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
 
   for (const [name, heading, empty] of [
     ["Shares", "Shares", "Each share is a link to one file"], // shares are the instance's: other tests' show here
-    ["Activity", "Activity", "Nothing happened yet"],
-    ["API tokens", "API tokens", "No tokens yet"],
+    ["Activity", "Activity", "Downloads, shares ending"], // the activity and the tokens are the instance's too
+    ["API tokens", "API tokens", "Tokens let scripts upload files"],
   ]) {
     const sheet = await navTo(page, name);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();

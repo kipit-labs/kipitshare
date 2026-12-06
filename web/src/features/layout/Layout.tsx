@@ -1,10 +1,12 @@
-import { Activity, KeyRound, Library, Settings, Share2, ShieldCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Activity, HardDrive, KeyRound, Library, Settings, Share2, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
+import { formatBytes } from "@kipit-labs/kipitidy/file-picker";
 
-import { isAdmin } from "@/lib/api";
+import { api, isAdmin, type Status } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { focusHeading } from "@/lib/focus";
 import { setTitle } from "@/lib/title";
@@ -39,11 +41,19 @@ export function Layout() {
   const { t } = useTranslation();
   const path = useLocation().pathname;
   const me = useMe();
+  const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 15_000 });
+  const locked = status.data?.lockedShares ?? 0;
   const nav: AppShellGroup[] = groups.map((g) => ({
     label: g.label && t(g.label),
     items: g.items
       .filter((i) => i.href !== "/admin" || isAdmin(me))
-      .map(({ paths, label, ...i }) => ({ ...i, label: t(label), current: path === i.href, active: under(path, paths) })),
+      .map(({ paths, label, ...i }) => ({
+        ...i,
+        label: t(label),
+        current: path === i.href,
+        active: under(path, paths),
+        ...(i.href === "/shares" && locked > 0 && { badge: locked, badgeLabel: t("nav.locked", { count: locked }) }),
+      })),
   }));
   // The page names the tab; a page swapped in takes the focus to its heading, as a page load would leave it at the
   // top, so screen readers say where they are and the keyboard starts there.
@@ -67,6 +77,7 @@ export function Layout() {
       collapse="md"
       // Link, not NavLink: the shell sets aria-current itself, from `current` and `active`.
       renderLink={(item, children) => <Link to={item.href}>{children}</Link>}
+      footer={status.data && <StatusLine status={status.data} />}
       header={
         <span className="flex items-center gap-2 px-1 pt-1 font-heading text-lg font-semibold">
           <img src="/icon.svg" alt="" className="size-6 shrink-0 rounded-md" />
@@ -81,6 +92,26 @@ export function Layout() {
         <Outlet />
       </div>
     </AppShell>
+  );
+}
+
+/** What the instance holds and serves now: the active shares, the files, the volume's room with a bar. */
+function StatusLine({ status: s }: { status: Status }) {
+  const { t, i18n } = useTranslation();
+  const used = s.bytes / (s.bytes + s.free || 1);
+  return (
+    <div role="status" className="space-y-2 px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+      <p>
+        {t("status.shares", { count: s.activeShares })} · {t("status.files", { count: s.files })}
+      </p>
+      <p className="flex items-center gap-1.5">
+        <HardDrive className="size-3.5 shrink-0" aria-hidden />
+        {t("status.room", { used: formatBytes(s.bytes, i18n.language), free: formatBytes(s.free, i18n.language) })}
+      </p>
+      <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, used * 100)}%` }} />
+      </div>
+    </div>
   );
 }
 

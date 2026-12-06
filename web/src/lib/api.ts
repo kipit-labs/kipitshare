@@ -95,6 +95,30 @@ export type NewShare = {
 /** A resumable upload of the signed-in user's, not whole yet. */
 export type PendingUpload = { id: string; name: string; length: number; offset: number; createdAt: string; updatedAt: string };
 
+/** An API token; its secret is shown once, when it is made (NewToken). */
+export type Token = { id: string; name: string; userId: string; userName: string; createdAt: string; lastUsedAt?: string };
+export type NewToken = Token & { secret: string };
+
+/** GET /api/v1/status: activeShares counts the ended shares downloaded from in the last 15 minutes too; free is what
+ * an upload may take. */
+export type Status = { activeShares: number; files: number; bytes: number; lockedShares: number; free: number };
+
+export type EventKind = "upload" | "drop" | "missing" | "delete" | "download" | "ended" | "wrong_password" | "locked";
+
+/** An event of the activity log: shareName and filePath name them as they are now, "" once gone; detail is an ended
+ * share's reason. */
+export type ActivityEvent = {
+  id: string;
+  kind: EventKind;
+  shareId?: string;
+  fileId?: string;
+  ip?: string;
+  detail?: string;
+  at: string;
+  shareName?: string;
+  filePath?: string;
+};
+
 export const api = {
   authState: () => request<AuthState>("/auth/state"),
   files: () => request<LibraryFile[]>("/v1/files"),
@@ -104,4 +128,9 @@ export const api = {
   shares: () => request<Share[]>("/v1/shares?state=all"),
   createShare: (s: NewShare) => request<Share>("/v1/shares", { method: "POST", body: JSON.stringify(s) }),
   revokeShare: (id: string) => request<void>(`/v1/shares/${id}`, { method: "DELETE" }),
+  status: () => request<Status>("/v1/status"),
+  activity: (before = "") => request<ActivityEvent[]>(`/v1/activity${before && `?before=${encodeURIComponent(before)}`}`),
+  tokens: () => request<Token[]>("/v1/tokens"),
+  createToken: (name: string) => request<NewToken>("/v1/tokens", { method: "POST", body: JSON.stringify({ name }) }),
+  revokeToken: (id: string) => request<void>(`/v1/tokens/${id}`, { method: "DELETE" }),
 };

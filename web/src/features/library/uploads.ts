@@ -81,7 +81,7 @@ export function useUploads() {
         await send(url, row.file, { signal: ctl.signal, onProgress: (sent) => update(key, { sent }) });
         store(fileKey(row.file));
         update(key, { state: "done", sent: row.size });
-        for (const queryKey of [["files"], ["uploads"]]) void qc.invalidateQueries({ queryKey });
+        for (const queryKey of [["files"], ["uploads"], ["status"]]) void qc.invalidateQueries({ queryKey });
       } catch (err) {
         if (ctl.signal.aborted) return update(key, { state: "paused" });
         // The upload is gone (ended, or swept after a day idle): a retry starts it again.

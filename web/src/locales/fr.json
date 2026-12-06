@@ -12,7 +12,10 @@
     "tokens": "Jetons d'API",
     "accounts": "Comptes",
     "settings": "Compte",
-    "admin": "Membres et invitations"
+    "admin": "Membres et invitations",
+    "locked_one": "{{count}} verrouillé",
+    "locked_many": "{{count}} verrouillés",
+    "locked_other": "{{count}} verrouillés"
   },
   "library": {
     "title": "Bibliothèque",
@@ -101,7 +104,6 @@
     "copyPassword": "Copier le mot de passe",
     "copyBoth": "Copier les deux",
     "copiedBoth": "Copié",
-    "both": "Lien : {{url}}\nMot de passe : {{password}}",
     "done": "Terminé",
     "show": "Afficher",
     "tab": {
@@ -142,19 +144,79 @@
     "revokeLabel": "Révoquer {{name}}",
     "revokeTitle": "Révoquer {{name}} ?",
     "revokeDescription": "Le lien cesse de fonctionner aussitôt ; un téléchargement en cours s'arrête à sa prochaine requête.",
-    "usePassword": "Demander un mot de passe"
+    "usePassword": "Demander un mot de passe",
+    "bothPreview": "« Copier les deux » copie :",
+    "unlimitedDownloads": "téléchargements illimités",
+    "nDownloads_one": "{{count}} téléchargement",
+    "nDownloads_many": "{{count}} téléchargements",
+    "nDownloads_other": "{{count}} téléchargements",
+    "until": "jusqu'au {{date}}",
+    "passwordLine": "Mot de passe : {{password}}",
+    "fileAfter": "Fichier ensuite",
+    "fileDeleted": "Supprimé",
+    "fileKept": "Gardé",
+    "lockedOne": "« {{name}} » est verrouillé après trop de mots de passe erronés : son lien ne fonctionne plus. Révoquez-le et créez un nouveau partage si le fichier est encore attendu."
   },
   "activity": {
     "title": "Activité",
     "description": "Téléchargements, partages terminés, mauvais mots de passe, fichiers qui arrivent et qui partent.",
     "empty": "Rien pour l'instant",
-    "emptyDescription": "Ce qui arrive aux fichiers et aux partages sera listé ici."
+    "emptyDescription": "Ce qui arrive aux fichiers et aux partages sera listé ici.",
+    "event": "Événement",
+    "ip": "Adresse IP",
+    "when": "Quand",
+    "older": "Voir plus ancien",
+    "goneShare": "Un partage supprimé",
+    "goneFile": "Un fichier supprimé",
+    "events": {
+      "upload": "{{name}} envoyé",
+      "drop": "{{name}} déposé dans la bibliothèque",
+      "missing": "{{name}} a disparu du volume",
+      "delete": "{{name}} supprimé",
+      "download": "{{name}} téléchargé",
+      "ended": "{{name}} terminé",
+      "wrong_password": "Mauvais mot de passe pour {{name}}",
+      "locked": "{{name}} verrouillé après trop de mots de passe erronés"
+    },
+    "reason": {
+      "limit": "limite atteinte",
+      "expired": "expiré",
+      "revoked": "révoqué",
+      "file_deleted": "fichier supprimé"
+    }
   },
   "tokens": {
     "title": "Jetons d'API",
     "description": "Les jetons permettent à des scripts d'envoyer des fichiers et de créer des partages, sans accès aux comptes.",
     "empty": "Aucun jeton pour l'instant",
-    "emptyDescription": "Créez-en un pour un script qui envoie des fichiers ou crée des partages."
+    "emptyDescription": "Créez-en un pour un script qui envoie des fichiers ou crée des partages.",
+    "new": "Nouveau jeton",
+    "newDescription": "Un script s'en sert pour envoyer des fichiers et créer des partages, en votre nom.",
+    "name": "Nom",
+    "namePlaceholder": "convertisseur",
+    "create": "Créer le jeton",
+    "createFailed": "Impossible de créer le jeton",
+    "made": "Jeton créé",
+    "madeDescription": "Copiez-le maintenant : il n'est affiché qu'une fois. Les scripts l'envoient en Authorization: Bearer <jeton>.",
+    "copy": "Copier le jeton",
+    "createdBy": "Créé par",
+    "created": "Créé",
+    "lastUsed": "Dernière utilisation",
+    "never": "Jamais",
+    "revoke": "Révoquer",
+    "revokeLabel": "Révoquer {{name}}",
+    "revokeTitle": "Révoquer {{name}} ?",
+    "revokeDescription": "Les scripts qui l'utilisent sont refusés dès leur prochaine requête. C'est irréversible.",
+    "scope": "Un jeton accède aux fichiers, aux envois, aux partages et à l'état, jamais aux comptes, à l'activité ni aux autres jetons."
+  },
+  "status": {
+    "shares_one": "{{count}} partage actif",
+    "shares_many": "{{count}} partages actifs",
+    "shares_other": "{{count}} partages actifs",
+    "files_one": "{{count}} fichier",
+    "files_many": "{{count}} fichiers",
+    "files_other": "{{count}} fichiers",
+    "room": "{{used}} utilisés, {{free}} libres"
   },
   "errors": {
     "generic": "Une erreur s'est produite",
