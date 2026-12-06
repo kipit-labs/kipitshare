@@ -61,7 +61,7 @@ test("the activity log shows a download", async ({ admin, baseURL, phone }, info
 // a share takes 20 wrong passwords, past the rate limits). Then the real one.
 test("the nav flags locked shares and shows the status", async ({ admin, phone }) => {
   await admin.route("**/api/v1/status", (route) =>
-    route.fulfill({ json: { activeShares: 3, files: 12, bytes: 41.2e9, lockedShares: 2, free: 812e9 } }),
+    route.fulfill({ json: { activeShares: 4, shares: 3, files: 12, bytes: 41.2e9, lockedShares: 2, free: 812e9 } }),
   );
   await admin.goto("/");
   await expect(mainNav(admin).getByRole("link", { name: /^Shares.*\(2 locked\)$/ })).toBeVisible();

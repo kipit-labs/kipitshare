@@ -102,7 +102,7 @@ function StatusLine({ status: s }: { status: Status }) {
   return (
     <div role="status" className="space-y-2 px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
       <p>
-        {t("status.shares", { count: s.activeShares })} · {t("status.files", { count: s.files })}
+        {t("status.shares", { count: s.shares })} · {t("status.files", { count: s.files })}
       </p>
       <p className="flex items-center gap-1.5">
         <HardDrive className="size-3.5 shrink-0" aria-hidden />
