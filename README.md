@@ -85,7 +85,7 @@ Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it
 | `KIPITSHARE_ACME_EMAIL` | | Let's Encrypt contact, optional |
 | `KIPITSHARE_ACME_HTTP_ADDR` | | A plain HTTP listener for HTTP-01 challenges that redirects everything else to https |
 | `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites and password resets; no host, no mail |
-| `KIPITSHARE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Sign in with an OpenID Connect provider (kipitid) |
+| `KIPITSHARE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Sign in with an OpenID Connect provider ([kipitid](#signing-in-with-kipitid)) |
 | `KIPITSHARE_LOCAL_LOGIN` | `true` | `false`: the provider is the only way in |
 
 A container memory limit of 64 MiB is enough.
@@ -133,6 +133,25 @@ Every route and error code is in [docs/design.md](docs/design.md#http-api); `/ap
 Set `KIPITSHARE_ADMIN_ADDR` and the app listens twice: `KIPITSHARE_ADDR` serves only the download links (`/d/…`)
 and `/healthz`, for the internet; the admin listener serves the rest, for your LAN or VPN. An admin route doesn't
 exist on the public listener: every path there that isn't a link gives the same 404.
+
+## Signing in with kipitid
+
+Every account administers the whole instance: all the files, all the shares. A kipitid person signing in for the
+first time gets an account, invite or not, so let kipitid decide who may: give kipitshare's client a group and make
+it `restricted`.
+
+```sh
+KIPITID_CLIENTS='[{"id": "kipitshare", "profile": "kipit", "secrets": ["…"],
+  "redirectURIs": ["https://share.internal/api/auth/oidc/callback"],
+  "postLogoutRedirectURIs": ["https://share.internal/"],
+  "poke": "http://kipitshare:8080/api/kipitid/poke",
+  "groups": ["user"], "restricted": true, "mfa": true}]'
+```
+
+Only kipitid's admins and the people in `kipitshare:user` (in kipitid, *People* › a person › *App groups*) get in;
+anyone else stops at kipitid's no-access page. `mfa` makes each of them pass kipitid's second factor first. The
+redirect URI and the poke reach the admin listener in split mode. Then set `KIPITSHARE_OIDC_ISSUER`,
+`_CLIENT_ID` and `_CLIENT_SECRET` here, and `KIPITSHARE_LOCAL_LOGIN=false` to make kipitid the only way in.
 
 ## Built-in TLS
 
