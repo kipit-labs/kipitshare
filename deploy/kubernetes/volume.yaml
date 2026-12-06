@@ -1,0 +1,11 @@
+# One volume for everything: the database, /data/library, uploads under way, the ACME certificates. A local disk
+# (SQLite wants one: never NFS or SMB).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kipitshare-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 200Gi

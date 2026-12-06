@@ -1,0 +1,6 @@
+# kubectl apply -k deploy/kubernetes, after editing the domain, the VPN address and the secret.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - volume.yaml
+  - deployment.yaml

@@ -1,0 +1,94 @@
+# Split mode on a node with a public IP: download links on host ports 443 (built-in TLS) and 80 (ACME HTTP-01 and the
+# redirect to https); the admin app, the accounts and /api/v1 on the VPN address only. One replica, Recreate: one
+# process owns the SQLite file.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kipitshare
+stringData:
+  # The first account's setup token; also `kubectl logs` shows one when unset.
+  KIPITSHARE_SETUP_TOKEN: change-me
+  # Seals authenticator app keys: 32 random bytes, e.g. `openssl rand -hex 32`.
+  KIPITSHARE_SECRET_KEY: change-me
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kipitshare
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kipitshare
+  template:
+    metadata:
+      labels:
+        app: kipitshare
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+      containers:
+        - name: kipitshare
+          image: ghcr.io/kipit-labs/kipitshare:0.1.0
+          envFrom:
+            - secretRef:
+                name: kipitshare
+          env:
+            # The image runs as non-root: high ports in the container, the host's 443 and 80 mapped to them.
+            - name: KIPITSHARE_ADDR
+              value: ":8443"
+            - name: KIPITSHARE_ADMIN_ADDR
+              value: ":8081"
+            - name: KIPITSHARE_TLS_DOMAINS
+              value: dl.example.com
+            - name: KIPITSHARE_ACME_HTTP_ADDR
+              value: ":8080"
+            - name: KIPITSHARE_PUBLIC_URL
+              value: https://dl.example.com
+            # Where the admin app is reached over the VPN: passkeys and invite links use it.
+            - name: KIPITSHARE_APP_URL
+              value: http://10.8.0.1:8081
+          ports:
+            - name: https
+              containerPort: 8443
+              hostPort: 443
+            - name: acme
+              containerPort: 8080
+              hostPort: 80
+            - name: admin
+              containerPort: 8081
+              hostPort: 8081
+              hostIP: 10.8.0.1 # the node's VPN address: the admin listener is never on the public IP
+          # The admin listener: a probe over TLS without the domain name gets no certificate.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: admin
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: admin
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 50m
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kipitshare-data
