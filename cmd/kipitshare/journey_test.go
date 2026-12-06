@@ -36,6 +36,7 @@ type testApp struct {
 	sync func(context.Context) error
 	// publicURL serves the public listener of split mode: the recipients' routes only.
 	publicURL string
+	public    http.Handler
 	// dir is the data directory: the database, the library and the incoming area.
 	dir string
 	// clock is the app's time, moved on by the tests; scan looks at the library now.
@@ -100,7 +101,7 @@ func serveStore(t *testing.T, st *sqlite.Store, dir string, clock *fakeClock, se
 	srv, pub := httptest.NewServer(w.both), httptest.NewServer(w.public)
 	t.Cleanup(srv.Close)
 	t.Cleanup(pub.Close)
-	return &testApp{url: srv.URL, wait: w.wait, st: st, sync: w.sync, publicURL: pub.URL, dir: dir, clock: clock, scan: w.scan,
+	return &testApp{url: srv.URL, public: w.public, wait: w.wait, st: st, sync: w.sync, publicURL: pub.URL, dir: dir, clock: clock, scan: w.scan,
 		sweep: w.sweep}
 }
 
