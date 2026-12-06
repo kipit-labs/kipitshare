@@ -12,3 +12,4 @@ web/e2e-auth/
 web/e2e-data/
 web/test-results/
 web/playwright-report/
+.bench/
