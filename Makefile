@@ -7,7 +7,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 DEV_ENV := KIPITSHARE_ADDR=:8080 KIPITSHARE_DATA_DIR=./data KIPITSHARE_LOG_LEVEL=debug KIPITSHARE_APP_URL=http://localhost:5173
 
-.PHONY: all build ui ui-stub dev-api dev-web test cover e2e lint download-size docker clean
+.PHONY: all build ui ui-stub dev-api dev-web test cover e2e lint download-size bench-memory docker clean
 
 all: build
 
@@ -54,6 +54,12 @@ download-size:
 	@total=0; for f in $$(find web/dist/download -name '*.html' -o -name '*.js' -o -name '*.css'); do \
 		total=$$((total + $$(gzip -9 -c $$f | wc -c))); done; \
 	echo "download page $$((total / 1024)) KB gzipped (budget 100 KB)"; test $$total -le 102400
+
+# The memory budgets of docs/design.md (Linux): idle on 1000 files, 10 GB downloads (plain, TLS) and a 10 GB upload.
+# The upload writes 10 GB: on disk under .bench, not a tmpfs /tmp.
+bench-memory: ui-stub
+	mkdir -p .bench && TMPDIR=$(CURDIR)/.bench go test -tags memory -run TestMemoryBudgets -count=1 -v ./cmd/kipitshare; \
+		status=$$?; rm -rf .bench; exit $$status
 
 docker:
 	docker build --build-arg VERSION=$(VERSION) -t kipitshare -t ghcr.io/kipit-labs/kipitshare:dev .
