@@ -1,11 +1,128 @@
 # kipitshare
 
 Self-hosted sharing of big files (1 to 15 GB) with people who have no account: put a file in, send a link and a
-password, and it can be downloaded a set number of times before a date. When the share ends, the file goes.
+password, and it can be downloaded a set number of times before a date. When the share ends, the file can go too.
 
-One Go binary, one SQLite file, the web app embedded. Part of [kipit-labs](https://github.com/kipit-labs).
+One Go binary, one SQLite file, the web app embedded; about 25 MiB of memory at rest, under 40 MiB while it sends
+10 GB. Part of [kipit-labs](https://github.com/kipit-labs). Design: [docs/design.md](docs/design.md).
 
-Status: designing. See [docs/design.md](docs/design.md).
+- **Library**: upload from the browser (resumable: pause, reload, go on) or copy files onto the volume.
+- **Shares**: one link per share, with its own password, number of downloads and end date; revoke any time.
+- **Download page**: no account, no app; resumes where it stopped; English and French.
+- **Automation**: API tokens for scripts, a status endpoint for whatever scales the app down, an activity log.
+
+## Quick start
+
+```sh
+docker run -d --name kipitshare -p 8080:8080 -v kipitshare-data:/data \
+  -e KIPITSHARE_APP_URL=http://localhost:8080 ghcr.io/kipit-labs/kipitshare:latest
+docker logs kipitshare   # the setup token, for the first account
+```
+
+Open http://localhost:8080, create the admin account with the setup token, upload a file and share it. Or with
+Compose: `docker compose up -d` with this repo's [docker-compose.yml](docker-compose.yml).
+
+Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it get its own certificates
+([Built-in TLS](#built-in-tls)).
+
+## Configuration
+
+| Variable | Default | What it does |
+|---|---|---|
+| `KIPITSHARE_ADDR` | `:8080` | The listener: every route, or the download links only in split mode |
+| `KIPITSHARE_ADMIN_ADDR` | | Turns on split mode: the admin app, the accounts and the API on this second listener |
+| `KIPITSHARE_APP_URL` | `http://localhost:<port>` | Where the admin app is reached (the admin listener's in split mode): passkeys and invite links use it |
+| `KIPITSHARE_PUBLIC_URL` | the app URL | Where recipients open links: `<public URL>/d/<id>` |
+| `KIPITSHARE_DATA_DIR` | `/data` | The database, `library/`, `.incoming/` and `acme/`. A local disk, never NFS or SMB |
+| `KIPITSHARE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `KIPITSHARE_SETUP_TOKEN` | made up and logged | The token the first account is created with |
+| `KIPITSHARE_REGISTRATION_ENABLED` | `false` | Lets anyone sign up; otherwise accounts join by invite |
+| `KIPITSHARE_SECRET_KEY` | | Seals authenticator app keys; without it, only passkeys serve as a second factor (admins need one) |
+| `KIPITSHARE_COOKIE_SECURE` | `true` with an https app URL | Secure session cookies and HSTS |
+| `KIPITSHARE_REAL_IP_HEADER` | | The header a proxy puts the client's address in (e.g. `CF-Connecting-IP`) |
+| `KIPITSHARE_TRUSTED_PROXIES` | | The proxies (CIDRs or addresses, comma-separated) whose header is believed |
+| `KIPITSHARE_SCAN_INTERVAL` | `5s` | How often the library is looked at for files copied onto the volume |
+| `KIPITSHARE_CHUNK_MAX` | `52428800` | The most a resumable upload sends per request (50 MiB): keep it under your proxy's body limit |
+| `KIPITSHARE_TLS_DOMAINS` | | Built-in TLS for these names (comma-separated) on `KIPITSHARE_ADDR` |
+| `KIPITSHARE_ACME_EMAIL` | | Let's Encrypt contact, optional |
+| `KIPITSHARE_ACME_HTTP_ADDR` | | A plain HTTP listener for HTTP-01 challenges that redirects everything else to https |
+| `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites and password resets; no host, no mail |
+| `KIPITSHARE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Sign in with an OpenID Connect provider (kipitid) |
+| `KIPITSHARE_LOCAL_LOGIN` | `true` | `false`: the provider is the only way in |
+
+A container memory limit of 64 MiB is enough.
+
+## Dropping files onto the volume
+
+Anything under `/data/library` is in the library, folders included. Copy a file as `name.part` and rename it when the
+copy is done: `.part` files and dotfiles are never listed, and a file shows up once its size has held still for 10 s.
+
+```sh
+rsync --partial film.mp4 server:/srv/kipitshare/library/film.mp4.part && \
+  ssh server mv /srv/kipitshare/library/film.mp4.part /srv/kipitshare/library/film.mp4
+```
+
+## Downloading without a browser
+
+```sh
+curl -c jar --json '{"password":"maple-river-tunnel-quiet"}' https://dl.example.com/d/q9Xc2LmA0vT7hKpR3sWbYe/unlock
+curl -b jar -OJ -C - https://dl.example.com/d/q9Xc2LmA0vT7hKpR3sWbYe/file
+```
+
+No password: `curl -c jar -X POST …/unlock`. Run the second line again to resume; a share counts one download however
+many times it resumes.
+
+## API
+
+Make a token on the API tokens page. It acts as you on files, uploads, shares and the status, and nothing else:
+not the accounts, the activity or other tokens.
+
+```sh
+TOKEN=ks_…
+# Upload (streamed: any size), then share it for 7 days, 3 downloads, with a password.
+id=$(curl -sf -H "Authorization: Bearer $TOKEN" -X POST -T film.mp4 \
+  "https://share.internal/api/v1/files?name=film.mp4" | jq -r .id)
+curl -sf -H "Authorization: Bearer $TOKEN" --json "{\"fileId\":\"$id\",\"password\":\"maple-river-tunnel-quiet\",\"maxDownloads\":3,\"expiresIn\":604800}" \
+  https://share.internal/api/v1/shares | jq -r .url
+```
+
+`GET /api/v1/status` gives `{activeShares, files, bytes, lockedShares, free}`. `activeShares` counts the shares not
+ended, and the ended ones downloaded from in the last 15 minutes (a resume may follow): at 0, nobody needs the app.
+Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
+
+## Split mode
+
+Set `KIPITSHARE_ADMIN_ADDR` and the app listens twice: `KIPITSHARE_ADDR` serves only the download links (`/d/…`)
+and `/healthz`, for the internet; the admin listener serves the rest, for your LAN or VPN. An admin route doesn't
+exist on the public listener: every path there that isn't a link gives the same 404.
+
+## Built-in TLS
+
+```sh
+KIPITSHARE_TLS_DOMAINS=dl.example.com KIPITSHARE_ACME_EMAIL=you@example.com KIPITSHARE_ADDR=:8443 \
+KIPITSHARE_ACME_HTTP_ADDR=:8080 KIPITSHARE_PUBLIC_URL=https://dl.example.com
+```
+
+The listener on `KIPITSHARE_ADDR` serves HTTPS with Let's Encrypt certificates (TLS-ALPN-01 on the same port), kept
+in `/data/acme`, for those names only. A certificate is fetched on the first handshake that needs one and renewed the
+same way, never at start-up. The image runs as non-root: map host ports 443 and 80 to the high ports it listens on.
+
+## Kubernetes
+
+[deploy/kubernetes](deploy/kubernetes) runs it on a node with a public IP: split mode, the download links on host
+ports 443 and 80 with built-in TLS, the admin listener on the node's VPN address only, one volume, one replica with
+the `Recreate` strategy (one process owns the SQLite file). Edit the domain, the VPN address and the secret, then
+`kubectl apply -k deploy/kubernetes`.
+
+To scale it to zero when idle, have your control panel read `/api/v1/status` over the VPN with a token and scale
+the deployment to 0 when `activeShares` stays 0, back to 1 before it makes a share. A share's link is only expected
+to work while the share is active, and an active share keeps the app up. Start-up takes milliseconds on a library of
+a thousand files.
+
+## Development
+
+`make dev-api` and `make dev-web`; `make test`, `make cover`, `make e2e`, `make lint`; `make bench-memory` measures
+the memory budgets (Linux, writes 10 GB under `.bench`). See [CLAUDE.md](CLAUDE.md) for the rules of the code.
 
 ## License
 
