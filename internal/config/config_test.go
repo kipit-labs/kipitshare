@@ -95,3 +95,19 @@ func TestAdminAddr(t *testing.T) {
 		t.Errorf("split = %q %q (%v)", c.AdminAddr, c.AppURL, err)
 	}
 }
+
+// Built-in TLS: domains as a list; the ACME email and HTTP listener mean nothing without them.
+func TestLoadTLS(t *testing.T) {
+	t.Setenv("KIPITSHARE_TLS_DOMAINS", " share.example.com, get.example.com ,")
+	t.Setenv("KIPITSHARE_ACME_EMAIL", "ops@example.com")
+	t.Setenv("KIPITSHARE_ACME_HTTP_ADDR", ":8081")
+	c, err := Load()
+	if err != nil || !slices.Equal(c.TLSDomains, []string{"share.example.com", "get.example.com"}) ||
+		c.ACMEEmail != "ops@example.com" || c.ACMEHTTPAddr != ":8081" {
+		t.Errorf("TLS config %v %q %q (%v)", c.TLSDomains, c.ACMEEmail, c.ACMEHTTPAddr, err)
+	}
+	t.Setenv("KIPITSHARE_TLS_DOMAINS", "")
+	if _, err := Load(); err == nil {
+		t.Error("an ACME listener without TLS domains was accepted")
+	}
+}

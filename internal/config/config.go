@@ -53,6 +53,11 @@ type Config struct {
 	ScanInterval time.Duration
 	// ChunkMax is the most bytes a resumable upload's PATCH carries: under a proxy's cap on request bodies.
 	ChunkMax int64
+	// TLSDomains (KIPITSHARE_TLS_DOMAINS) turns on built-in TLS: the public listener gets Let's Encrypt certificates
+	// for these names (TLS-ALPN-01), kept in DataDir/acme. ACMEEmail is the account's contact, optional;
+	// ACMEHTTPAddr a plain HTTP listener for HTTP-01 that sends everything else to https.
+	TLSDomains              []string
+	ACMEEmail, ACMEHTTPAddr string
 	// Version is the running build (set by main, not the environment).
 	Version string
 }
@@ -88,6 +93,10 @@ func Load() (Config, error) {
 		OIDCClientSecret: env("KIPITSHARE_OIDC_CLIENT_SECRET", ""),
 		LocalLoginOff:    env("KIPITSHARE_LOCAL_LOGIN", "true") == "false",
 		SecretKey:        env("KIPITSHARE_SECRET_KEY", ""),
+
+		TLSDomains:   list(env("KIPITSHARE_TLS_DOMAINS", "")),
+		ACMEEmail:    env("KIPITSHARE_ACME_EMAIL", ""),
+		ACMEHTTPAddr: env("KIPITSHARE_ACME_HTTP_ADDR", ""),
 	}
 	var err error
 	if c.ScanInterval, err = time.ParseDuration(env("KIPITSHARE_SCAN_INTERVAL", "5s")); err != nil || c.ScanInterval <= 0 {
@@ -108,7 +117,21 @@ func Load() (Config, error) {
 	if c.LocalLoginOff && c.OIDCIssuer == "" {
 		return c, errors.New("KIPITSHARE_LOCAL_LOGIN=false needs KIPITSHARE_OIDC_ISSUER: no one could sign in")
 	}
+	if len(c.TLSDomains) == 0 && (c.ACMEEmail != "" || c.ACMEHTTPAddr != "") {
+		return c, errors.New("KIPITSHARE_ACME_EMAIL and KIPITSHARE_ACME_HTTP_ADDR need KIPITSHARE_TLS_DOMAINS")
+	}
 	return c, nil
+}
+
+// list splits a comma-separated list, dropping blanks.
+func list(s string) []string {
+	var out []string
+	for _, f := range strings.Split(s, ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 func (c Config) DBPath() string {
