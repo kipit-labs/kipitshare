@@ -76,7 +76,6 @@
     "new": "Nouveau partage",
     "newDescription": "Un lien vers un fichier, avec son mot de passe, ses téléchargements et sa date de fin.",
     "file": "Fichier",
-    "pickFile": "Choisir un fichier",
     "displayName": "Nom affiché",
     "displayNameHint": "Ce que voit le destinataire. Le nom du fichier s'il est vide.",
     "password": "Mot de passe",

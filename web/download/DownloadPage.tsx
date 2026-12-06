@@ -2,7 +2,7 @@ import { CircleCheck, Download, Eye, EyeOff, File, Link2Off } from "lucide-react
 import { useEffect, useId, useState, type FormEvent } from "react";
 // The kit's button styles and input, not its Button: that one brings tooltips, too heavy for the page's budget.
 import { buttonVariants } from "@kipit-labs/kipitidy/button";
-import { Input } from "@kipit-labs/kipitidy/input";
+import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 
 import { browserLang, langs, size, words, type Lang } from "./i18n";
 
@@ -146,34 +146,30 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
       ) : (
         <form onSubmit={unlock} className="space-y-3">
           {info.password && (
-            <div className="space-y-1.5">
-              <label htmlFor={field} className="text-sm font-medium">
-                {w.password}
-              </label>
-              <div className="relative">
-                <Input
-                  id={field}
-                  className="h-10 pr-10"
-                  type={shown ? "text" : "password"}
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  aria-invalid={problem === "wrong" || undefined}
-                  aria-describedby={problem ? `${field}-problem` : undefined}
-                />
-                <button
-                  type="button"
-                  aria-label={shown ? w.hide : w.show}
-                  aria-pressed={shown}
-                  onClick={() => setShown(!shown)}
-                  className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "absolute top-1/2 right-1 -translate-y-1/2" })}
-                >
-                  {shown ? <EyeOff /> : <Eye />}
-                </button>
-              </div>
+            <div className="relative">
+              <FloatingInput
+                id={field}
+                label={w.password}
+                inputClassName="pr-12"
+                type={shown ? "text" : "password"}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={problem === "wrong" || undefined}
+                aria-describedby={problem ? `${field}-problem` : undefined}
+              />
+              <button
+                type="button"
+                aria-label={shown ? w.hide : w.show}
+                aria-pressed={shown}
+                onClick={() => setShown(!shown)}
+                className={buttonVariants({ variant: "ghost", size: "icon", className: "absolute top-1/2 right-2 -translate-y-1/2" })}
+              >
+                {shown ? <EyeOff /> : <Eye />}
+              </button>
             </div>
           )}
           {problem && (

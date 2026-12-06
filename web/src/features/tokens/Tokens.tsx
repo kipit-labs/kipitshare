@@ -6,8 +6,7 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
 import { CopyField } from "@kipit-labs/kipitidy/copy-button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
-import { Input } from "@kipit-labs/kipitidy/input";
-import { Label } from "@kipit-labs/kipitidy/label";
+import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import {
@@ -184,10 +183,10 @@ function NewTokenDialog() {
               <ResponsiveSheetTitle>{t("tokens.new")}</ResponsiveSheetTitle>
               <ResponsiveSheetDescription>{t("tokens.newDescription")}</ResponsiveSheetDescription>
             </ResponsiveSheetHeader>
-            <div className="space-y-1.5 px-4">
-              <Label htmlFor={field}>{t("tokens.name")}</Label>
-              <Input
+            <div className="px-4">
+              <FloatingInput
                 id={field}
+                label={t("tokens.name")}
                 value={name}
                 maxLength={64}
                 required

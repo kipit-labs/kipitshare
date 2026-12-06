@@ -71,7 +71,6 @@
     "new": "New share",
     "newDescription": "A link to one file, with its own password, downloads and end date.",
     "file": "File",
-    "pickFile": "Choose a file",
     "displayName": "Display name",
     "displayNameHint": "What the recipient sees. The file's name when empty.",
     "password": "Password",
