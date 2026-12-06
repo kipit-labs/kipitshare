@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { CopyField } from "@kipit-labs/kipitidy/copy-button";
-import { Input } from "@kipit-labs/kipitidy/input";
+import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Label } from "@kipit-labs/kipitidy/label";
 import {
   ResponsiveSheet,
@@ -17,7 +17,7 @@ import {
   ResponsiveSheetTrigger,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@kipit-labs/kipitidy/select";
+import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { api, type LibraryFile, type Share } from "@/lib/api";
@@ -117,29 +117,23 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
             <p className="truncate text-sm">{file.path}</p>
           </>
         ) : (
-          <>
-          <Label htmlFor={`${id}-file`}>{t("shares.file")}</Label>
-          <Select value={fileId} onValueChange={setFileId}>
-            <SelectTrigger id={`${id}-file`} className="w-full">
-              <SelectValue placeholder={t("shares.pickFile")} />
-            </SelectTrigger>
-            <SelectContent>
-              {choices.map((f) => (
-                <SelectItem key={f.id} value={f.id}>
-                  {f.path}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          </>
+          <FloatingSelect
+            label={t("shares.file")}
+            value={fileId}
+            onValueChange={setFileId}
+            options={choices.map((f) => ({ value: f.id, label: f.path }))}
+          />
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={`${id}-name`}>{t("shares.displayName")}</Label>
-        <Input id={`${id}-name`} value={name} maxLength={255} placeholder={fileName} onChange={(e) => setName(e.target.value)} />
-        <p className="text-xs text-muted-foreground">{t("shares.displayNameHint")}</p>
-      </div>
+      <FloatingInput
+        label={t("shares.displayName")}
+        description={t("shares.displayNameHint")}
+        value={name}
+        maxLength={255}
+        placeholder={fileName}
+        onChange={(e) => setName(e.target.value)}
+      />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
@@ -149,16 +143,17 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
         {locked && (
           <>
             <div className="flex gap-2">
-              <Input
-                aria-label={t("shares.password")}
+              <FloatingInput
+                label={t("shares.password")}
                 value={password}
                 maxLength={256}
                 autoComplete="off"
                 spellCheck={false}
-                className="font-mono"
+                className="flex-1"
+                inputClassName="font-mono"
                 onChange={(e) => setPassword(e.target.value)}
               />
-              <Button type="button" variant="outline" onClick={() => setPassword(generatePassword(kind))}>
+              <Button type="button" variant="outline" className="h-14 rounded-xl px-5" onClick={() => setPassword(generatePassword(kind))}>
                 {t("shares.generate")}
               </Button>
             </div>
@@ -189,15 +184,16 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
             ))}
           </Segmented>
           {limit === "other" && (
-            <Input
+            <FloatingInput
+              size="sm"
               type="number"
               min={1}
               step={1}
               inputMode="numeric"
-              aria-label={t("shares.downloadsCount")}
+              label={t("shares.downloadsCount")}
               value={other}
               onChange={(e) => setOther(e.target.value)}
-              className="w-24"
+              className="w-44"
             />
           )}
         </div>
