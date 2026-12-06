@@ -109,18 +109,18 @@ func TestJourneyConverter(t *testing.T) {
 	}
 
 	var events []event
-	want(t, "activity", adm.do("GET", "/api/v1/activity", nil, &events), http.StatusOK)
+	want(t, "activity", adm.do("GET", "/api/v1/history", nil, &events), http.StatusOK)
 	if len(events) < 3 || events[0].Kind != "ended" || events[1].Kind != "download" || events[1].ShareName != "film.mp4" ||
 		events[1].IP == "" || events[len(events)-1].Kind != "upload" || events[len(events)-1].FilePath != "film.mp4" {
 		t.Fatalf("activity: %+v", events)
 	}
 	var older []event
-	want(t, "activity, older", adm.do("GET", "/api/v1/activity?before="+events[0].ID, nil, &older), http.StatusOK)
+	want(t, "activity, older", adm.do("GET", "/api/v1/history?before="+events[0].ID, nil, &older), http.StatusOK)
 	if len(older) != len(events)-1 || older[0].ID != events[1].ID {
 		t.Errorf("older: %+v", older)
 	}
 
-	for _, p := range []string{"/api/v1/activity", "/api/v1/tokens", "/api/auth/state", "/api/admin/invites"} {
+	for _, p := range []string{"/api/v1/history", "/api/v1/tokens", "/api/auth/state", "/api/admin/invites"} {
 		want(t, "token on "+p, bot.do("GET", p, nil, nil), http.StatusForbidden, "token_forbidden")
 	}
 	want(t, "no such token", app.bot(t, "ks_nope").do("GET", "/api/v1/files", nil, nil), http.StatusUnauthorized, "invalid_token")

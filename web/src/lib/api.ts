@@ -129,7 +129,7 @@ export const api = {
   createShare: (s: NewShare) => request<Share>("/v1/shares", { method: "POST", body: JSON.stringify(s) }),
   revokeShare: (id: string) => request<void>(`/v1/shares/${id}`, { method: "DELETE" }),
   status: () => request<Status>("/v1/status"),
-  activity: (before = "") => request<ActivityEvent[]>(`/v1/activity${before && `?before=${encodeURIComponent(before)}`}`),
+  activity: (before = "") => request<ActivityEvent[]>(`/v1/history${before && `?before=${encodeURIComponent(before)}`}`),
   tokens: () => request<Token[]>("/v1/tokens"),
   createToken: (name: string) => request<NewToken>("/v1/tokens", { method: "POST", body: JSON.stringify({ name }) }),
   revokeToken: (id: string) => request<void>(`/v1/tokens/${id}`, { method: "DELETE" }),
