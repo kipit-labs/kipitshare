@@ -1,10 +1,48 @@
-# kipitshare
+<p align="center"><img src="web/public/icon.svg" alt="" width="96"></p>
 
-Self-hosted sharing of big files (1 to 15 GB) with people who have no account: put a file in, send a link and a
-password, and it can be downloaded a set number of times before a date. When the share ends, the file can go too.
+<h1 align="center">kipitshare</h1>
 
-One Go binary, one SQLite file, the web app embedded; about 25 MiB of memory at rest, under 40 MiB while it sends
-10 GB. Part of [kipit-labs](https://github.com/kipit-labs). Design: [docs/design.md](docs/design.md).
+<p align="center">
+  <b>Self-hosted sharing of big files.</b><br>
+  Send a 1 to 15&nbsp;GB file to people who have no account: a link, a password, a number of downloads, an end date.<br>
+  One Go binary, one SQLite file, about 25&nbsp;MiB of RAM.
+</p>
+
+<p align="center">
+  <a href="#quick-start">Install</a> ·
+  <a href="#api">API</a> ·
+  <a href="docs/design.md">Design</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/shares-dark.png">
+  <img alt="The shares: each link with its state, downloads used of its limit, and when it ends" src="docs/screenshots/shares-light.png">
+</picture>
+
+<table>
+  <tr>
+    <td width="33%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.png">
+  <img alt="The library: files uploaded from the browser or dropped onto the volume, with their size and shares" src="docs/screenshots/library-light.png">
+</picture></td>
+    <td width="33%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-share-dark.png">
+  <img alt="A new share: display name, generated password, number of downloads, end date, and whether the file goes when it ends" src="docs/screenshots/new-share-light.png">
+</picture></td>
+    <td width="33%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/download-dark.png">
+  <img alt="The download page a recipient opens: the file, its size, the downloads left, the end date and the password" src="docs/screenshots/download-light.png">
+</picture></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The library: uploads and files dropped on the volume</sub></td>
+    <td align="center"><sub>A share: password, downloads, end date</sub></td>
+    <td align="center"><sub>What the recipient sees: no account needed</sub></td>
+  </tr>
+</table>
+
+When a share ends, its file can go too. The web app is embedded in the binary; memory stays under 40 MiB while it
+sends 10 GB. Part of [kipit-labs](https://github.com/kipit-labs).
 
 - **Library**: upload from the browser (resumable: pause, reload, go on) or copy files onto the volume.
 - **Shares**: one link per share, with its own password, number of downloads and end date; revoke any time.
