@@ -218,7 +218,8 @@
     "files_one": "{{count}} fichier",
     "files_many": "{{count}} fichiers",
     "files_other": "{{count}} fichiers",
-    "room": "{{used}} utilisés, {{free}} libres"
+    "room": "{{used}} utilisés, {{free}} libres",
+    "version": "kipitshare {{version}}"
   },
   "errors": {
     "generic": "Une erreur s'est produite",

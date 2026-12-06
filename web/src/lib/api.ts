@@ -103,7 +103,7 @@ export type NewToken = Token & { secret: string };
 
 /** GET /api/v1/status: activeShares counts the ended shares downloaded from in the last 15 minutes too, shares only
  * those active now (the header's count); free is what an upload may take. */
-export type Status = { activeShares: number; shares: number; files: number; bytes: number; lockedShares: number; free: number };
+export type Status = { activeShares: number; shares: number; files: number; bytes: number; lockedShares: number; free: number; version: string };
 
 export type EventKind = "upload" | "drop" | "missing" | "delete" | "download" | "ended" | "wrong_password" | "locked" | "password_viewed";
 

@@ -91,7 +91,7 @@ func (a *testApp) restarted(t *testing.T, set func(*config.Config)) *testApp {
 func serveStore(t *testing.T, st *sqlite.Store, dir string, clock *fakeClock, set func(*config.Config)) *testApp {
 	t.Helper()
 	cfg := config.Config{SetupToken: setupToken, AppURL: "http://kipitshare.test", SecretKey: "journey secret key", DataDir: dir,
-		ScanInterval: time.Hour, ChunkMax: 1 << 20}
+		ScanInterval: time.Hour, ChunkMax: 1 << 20, Version: "1.2.3"}
 	set(&cfg)
 	w, err := wire(t.Context(), cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)), clock)
 	if err != nil {

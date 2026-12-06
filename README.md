@@ -124,7 +124,7 @@ curl -sf -H "Authorization: Bearer $TOKEN" --json "{\"fileId\":\"$id\",\"passwor
   https://share.internal/api/v1/shares | jq -r .url
 ```
 
-`GET /api/v1/status` gives `{activeShares, files, bytes, lockedShares, free}`. `activeShares` counts the shares not
+`GET /api/v1/status` gives `{activeShares, files, bytes, lockedShares, free, version}`. `activeShares` counts the shares not
 ended, and the ended ones downloaded from in the last 15 minutes (a resume may follow): at 0, nobody needs the app.
 `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
 share is on. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
