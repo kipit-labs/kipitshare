@@ -50,6 +50,9 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   const created = admin.getByRole("dialog", { name: "Share created" });
   const link = (await created.getByText(/\/d\/[\w-]{22}$/).textContent())!;
   await expect(created.getByText(password, { exact: true })).toBeVisible();
+  await expect(created.getByRole("figure", { name: "“Copy both” copies:" })).toContainText(`${name}, 3 downloads, until `);
+  await expect(created.getByRole("figure")).toContainText(`${link} Password: ${password}`);
+  await expect(created.getByRole("definition")).toHaveText(["3", /\w/, "Deleted"]);
   await created.getByRole("button", { name: "Done" }).click();
   await expect(created).toBeHidden();
 
@@ -57,7 +60,11 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   const res = await page.goto(new URL(link).pathname);
   expect(res?.status()).toBe(200);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  await expect(page.getByText("1.5 kB · 3 downloads left")).toBeVisible();
+  const card = page.getByRole("region", { name });
+  await expect(card.getByText("Someone shared a file with you")).toBeVisible();
+  await expect(card.getByRole("term")).toHaveText(["Size", "Downloads left", "Available until"]);
+  await expect(card.getByRole("definition").first()).toHaveText("1.5 kB");
+  await expect(card.getByRole("definition").nth(1)).toHaveText("3");
   await expect(page).toHaveTitle(`${name} · kipitshare`);
   const pw = page.getByLabel("Password", { exact: true });
   await pw.fill("not it");
@@ -70,8 +77,9 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download" }).click();
   expect((await download).suggestedFilename()).toBe(name);
-  await expect(page.getByText("If the download stops, tap Download again: it picks up where it stopped.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Download" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Unlocked on this device");
+  await expect(page.getByText("If the download stops, tap Download again: it picks up where it stopped. No password needed for the next 6 hours.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download 1.5 kB" })).toBeVisible();
 
   await navTo(admin, "Shares");
   await expect(item(admin, phone, name)).toContainText("1 of 3");
@@ -101,8 +109,8 @@ test.describe("in French", () => {
     const page = await recipient(browser, baseURL, isMobile, errors, "fr-FR");
     await page.goto(new URL(url).pathname);
     await expect(page.getByRole("heading", { name: "Le rapport", level: 1 })).toBeVisible();
-    await expect(page.getByText(/^1,5\sko · 1 téléchargement restant$/)).toBeVisible();
-    await expect(page.getByText(/^Disponible jusqu'au /)).toBeVisible();
+    await expect(page.getByRole("term")).toHaveText(["Taille", "Téléchargements restants", "Disponible jusqu'au"]);
+    await expect(page.getByRole("definition").first()).toHaveText(/^1,5\sko$/);
     await expect(page.getByLabel("Mot de passe")).toHaveCount(0);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Télécharger" }).click();

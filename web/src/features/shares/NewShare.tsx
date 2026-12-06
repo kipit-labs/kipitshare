@@ -22,6 +22,7 @@ import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { api, type LibraryFile, type Share } from "@/lib/api";
 
+import { day, message } from "./message";
 import { generatePassword, type PasswordKind } from "./password";
 
 const DAY = 86_400;
@@ -93,6 +94,7 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
     onSuccess: (share) => {
       void qc.invalidateQueries({ queryKey: ["shares"] });
       void qc.invalidateQueries({ queryKey: ["files"] });
+      void qc.invalidateQueries({ queryKey: ["status"] });
       onCreated(share, locked ? password : "");
     },
   });
@@ -230,28 +232,53 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
 }
 
 function Created({ share, password, onDone }: { share: Share; password: string; onDone: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
-  const both = password ? t("shares.both", { url: share.url, password }) : share.url;
+  const both = message(share, password, t, i18n.language);
   return (
     <>
-      <ResponsiveSheetHeader>
-        <ResponsiveSheetTitle>{t("shares.created")}</ResponsiveSheetTitle>
-        <ResponsiveSheetDescription>
-          {password ? t("shares.createdDescription") : t("shares.createdNoPassword")}
-        </ResponsiveSheetDescription>
+      <ResponsiveSheetHeader className="flex-row items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Check className="size-4" aria-hidden />
+        </span>
+        <div className="space-y-1">
+          <ResponsiveSheetTitle>{t("shares.created")}</ResponsiveSheetTitle>
+          <ResponsiveSheetDescription>
+            {password ? t("shares.createdDescription") : t("shares.createdNoPassword")}
+          </ResponsiveSheetDescription>
+        </div>
       </ResponsiveSheetHeader>
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 overflow-y-auto px-4">
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">{t("shares.link")}</p>
+          <p className="text-sm text-muted-foreground">{t("shares.link")}</p>
           <CopyField value={share.url} label={t("shares.copyLink", { name: share.name })} />
         </div>
         {password && (
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t("shares.password")}</p>
-            <CopyField value={password} label={t("shares.copyPassword")} />
-          </div>
+          <>
+            <div className="space-y-1.5">
+              <p className="text-sm text-muted-foreground">{t("shares.password")}</p>
+              <CopyField value={password} label={t("shares.copyPassword")} />
+            </div>
+            <figure className="space-y-2 rounded-lg bg-muted p-3.5">
+              <figcaption className="text-xs text-muted-foreground">{t("shares.bothPreview")}</figcaption>
+              <p className="text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{both}</p>
+            </figure>
+          </>
         )}
+        <dl className="grid grid-cols-3 gap-2 text-sm">
+          <div>
+            <dt className="text-muted-foreground">{t("shares.downloads")}</dt>
+            <dd className="font-medium">{share.maxDownloads ?? t("shares.unlimited")}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t("shares.ends")}</dt>
+            <dd className="font-medium">{day(share.expiresAt, i18n.language)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t("shares.fileAfter")}</dt>
+            <dd className="font-medium">{share.deleteFileOnEnd ? t("shares.fileDeleted") : t("shares.fileKept")}</dd>
+          </div>
+        </dl>
       </div>
       <ResponsiveSheetFooter>
         {password && (

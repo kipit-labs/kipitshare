@@ -31,7 +31,7 @@ export function SharesPage() {
   const shares = useQuery({ queryKey: ["shares"], queryFn: api.shares, refetchInterval: 10_000 });
   const all = shares.data ?? [];
   const list = all.filter((s) => shown(s, tab));
-  const locked = all.filter((s) => s.state === "locked").length;
+  const locked = all.filter((s) => s.state === "locked");
   const newShare = (
     <NewShareDialog
       trigger={
@@ -53,10 +53,10 @@ export function SharesPage() {
           </SegmentedItem>
         ))}
       </Segmented>
-      {locked > 0 && (
+      {locked.length > 0 && (
         <div role="alert" className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
           <Lock className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-          <p>{t("shares.lockedAlert", { count: locked })}</p>
+          <p>{locked.length === 1 ? t("shares.lockedOne", { name: locked[0].name }) : t("shares.lockedAlert", { count: locked.length })}</p>
         </div>
       )}
       {shares.isPending ? (
@@ -190,6 +190,7 @@ function Actions({ share: s }: { share: Share }) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["shares"] });
       void qc.invalidateQueries({ queryKey: ["files"] });
+      void qc.invalidateQueries({ queryKey: ["status"] });
     },
   });
   return (
