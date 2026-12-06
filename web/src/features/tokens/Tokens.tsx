@@ -113,7 +113,7 @@ function Revoke({ token }: { token: Token }) {
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="ghost" size="sm" loading={revoke.isPending} aria-label={t("tokens.revokeLabel", { name: token.name })}>
+        <Button variant="destructive" size="sm" loading={revoke.isPending} aria-label={t("tokens.revokeLabel", { name: token.name })}>
           {t("tokens.revoke")}
         </Button>
       }

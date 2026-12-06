@@ -199,7 +199,7 @@ function Actions({ share: s }: { share: Share }) {
       {s.state !== "ended" && (
         <ConfirmDialog
           trigger={
-            <Button variant="ghost" size="sm" loading={revoke.isPending} aria-label={t("shares.revokeLabel", { name: s.name })}>
+            <Button variant="destructive" size="sm" loading={revoke.isPending} aria-label={t("shares.revokeLabel", { name: s.name })}>
               {t("shares.revoke")}
             </Button>
           }
