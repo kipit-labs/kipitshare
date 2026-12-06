@@ -76,6 +76,10 @@ func TestJourneyConverter(t *testing.T) {
 	if st != (status{}) {
 		t.Errorf("empty status: %+v", st)
 	}
+	var running struct{ Version string }
+	if bot.do("GET", "/api/v1/status", nil, &running); running.Version != "1.2.3" {
+		t.Errorf("the running version: %q", running.Version)
+	}
 	var f struct{ ID string }
 	want(t, "upload", bot.raw("POST", "/api/v1/files?name=film.mp4", strings.NewReader("0123456789"), nil), http.StatusCreated)
 	for _, file := range bot.library() {

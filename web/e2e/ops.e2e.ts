@@ -61,7 +61,7 @@ test("the activity log shows a download", async ({ admin, baseURL, phone }, info
 // a share takes 20 wrong passwords, past the rate limits). Then the real one.
 test("the nav flags locked shares and shows the status", async ({ admin, phone }) => {
   await admin.route("**/api/v1/status", (route) =>
-    route.fulfill({ json: { activeShares: 4, shares: 3, files: 12, bytes: 41.2e9, lockedShares: 2, free: 812e9 } }),
+    route.fulfill({ json: { activeShares: 4, shares: 3, files: 12, bytes: 41.2e9, lockedShares: 2, free: 812e9, version: "1.2.3" } }),
   );
   await admin.goto("/");
   await expect(mainNav(admin).getByRole("link", { name: /^Shares.*\(2 locked\)$/ })).toBeVisible();
@@ -69,11 +69,12 @@ test("the nav flags locked shares and shows the status", async ({ admin, phone }
   const status = admin.getByRole("status").filter({ hasText: "active shares" });
   await expect(status).toContainText("3 active shares · 12 files");
   await expect(status).toContainText("41.2 GB used, 812 GB free");
+  await expect(status).toContainText("kipitshare 1.2.3");
   if (phone) await admin.keyboard.press("Escape");
 
   await admin.unroute("**/api/v1/status");
   await admin.reload();
   await expect(mainNav(admin).getByRole("link", { name: "Shares", exact: true })).toBeVisible();
   if (phone) await mainNav(admin).getByRole("button", { name: "More" }).click();
-  await expect(admin.getByRole("status").filter({ hasText: / active shares? · \d+ files?/ })).toBeVisible();
+  await expect(admin.getByRole("status").filter({ hasText: / active shares? · \d+ files?/ })).toContainText(/kipitshare (\d+\.\d+\.\d+|dev)$/);
 });

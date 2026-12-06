@@ -85,7 +85,10 @@ func (a *API) mountTokens(mux *http.ServeMux, tok *tokens.Service, sh *shares.Se
 	})
 	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
 		st, err := sh.Status(r.Context())
-		a.reply(w, http.StatusOK, st, err)
+		a.reply(w, http.StatusOK, struct {
+			shares.Status
+			Version string `json:"version"` // the running build
+		}{st, a.cfg.Version}, err)
 	})
 	// Not /api/v1/activity: EasyPrivacy blocks same-site requests ending in it, so ad blockers broke the page.
 	mux.HandleFunc("GET /api/v1/history", func(w http.ResponseWriter, r *http.Request) {

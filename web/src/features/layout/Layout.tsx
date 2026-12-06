@@ -111,6 +111,7 @@ function StatusLine({ status: s }: { status: Status }) {
       <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, used * 100)}%` }} />
       </div>
+      <p>{t("status.version", { version: s.version })}</p>
     </div>
   );
 }
