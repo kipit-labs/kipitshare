@@ -127,8 +127,10 @@ phone-first card that stays a card on a desktop.
 ### Admin and API
 - The admin app above, signed in through the accounts module. Every account administers the whole instance (one
   library, one volume): a second owner is invited like in kipitchat.
-- API tokens, created in the UI, limited to files and shares: `/api/v1` with `Authorization: Bearer ks_…`. A token
-  can't manage tokens or accounts.
+- API tokens, created in the UI, limited to files, uploads, shares and the status: `/api/v1` with
+  `Authorization: Bearer ks_…`, acting as the account that made it. Any other route (tokens, activity, accounts,
+  admin, the unknown ones) answers a token `403 token_forbidden` before anything else; a token of a banned or deleted
+  account stops working.
 - `GET /api/v1/status` for the control panel that scales the app to zero (see Rules of the domain for what counts as
   active).
 
@@ -235,7 +237,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `shares` | id (22 chars), file_id, created_by, display_name, password_hash, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` `''` for no password; `max_downloads` NULL for unlimited |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
 | `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended; written by the store in the transaction of the change it records |
-| `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at, revoked_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; one scope in v1 (files and shares), so no scope column yet |
+| `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user; one scope in v1, so no scope column yet |
 
 A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
 `locked_at` set → locked; else active.
@@ -272,14 +274,15 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | POST | `/api/v1/shares` | `{fileId, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
 | GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, file {id, path, size, origin, missingAt?}}`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
 | DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
-| GET | `/api/v1/status` | `{activeShares, files, bytes}` (see Rules of the domain) |
-| GET | `/api/v1/activity?before=` | admin session only: 50 events a page |
-| GET POST DELETE | `/api/v1/tokens[/{id}]` | admin session only: list, create (`{name}` → the token once), revoke |
+| GET | `/api/v1/status` | `{activeShares, files, bytes, lockedShares, free}`: `activeShares` as Rules of the domain count it, `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
+| GET | `/api/v1/activity?before={eventId}` | a session only: 50 events a page, newest first, `{id, kind, shareId?, fileId?, ip?, detail?, at, shareName?, filePath?}`; the names are the share's and the file's now, absent once gone; `ip` on the recipients' events |
+| GET POST DELETE | `/api/v1/tokens[/{id}]` | a session only: list `[{id, name, userId, userName, createdAt, lastUsedAt?}]`, create (`{name}`, 1 to 64 characters → `201` the token with its `secret`, the only time it is shown), revoke (`204`; `404` again) |
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 
 Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (with `params.field`),
 `insufficient_storage`, `chunk_too_large`, `offset_mismatch`, `upload_busy`, `wrong_password`, `rate_limited`,
-`busy`, `unauthorized`, `forbidden`.
+`busy`, `unauthorized`, `forbidden`, `invalid_token` (401: no such token, or revoked), `invalid_token_name`,
+`token_forbidden` (403: a route tokens don't reach).
 
 ## Rules of the domain
 
@@ -325,6 +328,18 @@ Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (w
 
 The app spends its life moving gigabytes through a small pod, so tests hold the numbers (`make bench-memory`, Linux,
 `/proc`, the real `wire()` in a process of its own):
+
+Measured 2026-12-06 (Linux, Go 1.26, the test process: the app and the test's own client, so an upper bound):
+
+| | Budget | Measured |
+|---|---|---|
+| At rest, 1 000 files | 25 MiB RSS | 24.5–24.9 MiB |
+| 10 GiB download, plain | 40 MiB RSS, 8 MiB heap | 24.9–25.1 MiB RSS, 2.9 MiB heap (2.7–3.9 s) |
+| 10 GiB download, TLS | 40 MiB RSS, 8 MiB heap | 28.6–29.1 MiB RSS, 5.4 MiB heap (7.5–7.9 s) |
+| 10 GiB streaming upload | 40 MiB RSS, 8 MiB heap | 25.8–26.0 MiB RSS, 3.1 MiB heap (5.5–5.6 s) |
+| Start-up, `wire()` to the first answer, 1 000 files | 2 s | 14 ms |
+
+At rest is the tightest: the test binary carries `testing` and `httptest` on top of the app. The budgets:
 
 - **At rest:** at most 25 MiB RSS after start-up on a library of 1 000 files.
 - **During a 10 GB transfer:** a sparse 10 GB file downloaded over loopback, plain and over TLS, and a 10 GB
