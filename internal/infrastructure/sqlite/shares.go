@@ -245,15 +245,28 @@ func (s *Store) Forget(ctx context.Context, sessions, events time.Time) error {
 }
 
 func (s *Store) ListEvents(ctx context.Context, before string, limit int) ([]domain.Event, error) {
-	var rows []eventRow
-	q := s.db.NewSelect().Model(&rows).Order("id DESC").Limit(limit)
-	if before != "" {
-		q = q.Where("id < ?", before)
+	var rows []struct {
+		eventRow
+		DisplayName *string // NULL: no share, or it is gone
+		SharePath   *string // the share's file
+		Path        *string // the event's file
 	}
-	err := q.Scan(ctx)
+	q, args := "SELECT e.*, s.display_name, sf.path AS share_path, f.path FROM events AS e"+
+		" LEFT JOIN shares AS s ON s.id = e.share_id LEFT JOIN files AS sf ON sf.id = s.file_id LEFT JOIN files AS f ON f.id = e.file_id", []any{}
+	if before != "" {
+		q, args = q+" WHERE e.id < ?", append(args, before)
+	}
+	err := s.db.NewRaw(q+" ORDER BY e.id DESC LIMIT ?", append(args, limit)...).Scan(ctx, &rows)
 	out := make([]domain.Event, len(rows))
 	for i, r := range rows {
-		out[i] = domain.Event{ID: r.ID, Kind: domain.EventKind(r.Kind), ShareID: r.ShareID, FileID: r.FileID, IP: r.IP, Detail: r.Detail, At: r.At}
+		e := domain.Event{ID: r.ID, Kind: domain.EventKind(r.Kind), ShareID: r.ShareID, FileID: r.FileID, IP: r.IP, Detail: r.Detail, At: r.At}
+		if r.DisplayName != nil && r.SharePath != nil {
+			e.ShareName = domain.Share{DisplayName: *r.DisplayName, File: domain.File{Path: *r.SharePath}}.Name()
+		}
+		if r.Path != nil {
+			e.FilePath = *r.Path
+		}
+		out[i] = e
 	}
 	return out, mapErr(err)
 }

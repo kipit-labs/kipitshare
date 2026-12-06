@@ -123,6 +123,10 @@ type Event struct {
 	IP      string    `json:"ip,omitempty"`
 	Detail  string    `json:"detail,omitempty"`
 	At      time.Time `json:"at"`
+	// ShareName and FilePath name the share and the file as they are now, as the activity log lists them: the
+	// share's display name or its file's name; "" once gone.
+	ShareName string `json:"shareName,omitempty"`
+	FilePath  string `json:"filePath,omitempty"`
 }
 
 // ShareRepository keeps the shares, their download sessions and the activity log. Each change writes its events.
