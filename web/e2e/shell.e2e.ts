@@ -2,8 +2,6 @@ import { expect, home, mainNav, navTo, test } from "./fixtures";
 
 // From 768px a sidebar (icons only until 1024px); on phones a tab bar with Library, Shares and Activity, the other
 // pages under More. Each page names the tab and takes the focus to its heading.
-// shortcut: kipitidy's sidebar sheet gives the focus back to More when it closes, after the page took it; the focus is
-// checked for pages opened from the sidebar and the tabs only, until kipitidy skips that on a link.
 test("the shell leads to every page in both layouts", async ({ page, account: _, phone }) => {
   await expect(home(page)).toBeVisible();
   await expect(page).toHaveTitle("Library · kipitshare");
@@ -21,16 +19,14 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
     ["Activity", "Activity", "Downloads, shares ending"], // the activity and the tokens are the instance's too
     ["API tokens", "API tokens", "Tokens let scripts upload files"],
   ]) {
-    const sheet = await navTo(page, name);
-    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
-    if (!sheet) await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeFocused();
+    await navTo(page, name);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeFocused();
     await expect(page.getByText(empty)).toBeVisible();
     await expect(page).toHaveTitle(`${name} · kipitshare`);
     if (!phone) await expect(mainNav(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
   }
-  const sheet = await navTo(page, "Account");
-  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
-  if (!sheet) await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeFocused();
+  await navTo(page, "Account");
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeFocused();
   await navTo(page, "Library");
   await expect(home(page)).toBeFocused();
 });
