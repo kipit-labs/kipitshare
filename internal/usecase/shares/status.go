@@ -18,7 +18,9 @@ const (
 type Status struct {
 	// ActiveShares counts the active shares and the ended ones downloaded from in the last quarter of an hour: zero
 	// means nobody needs the app now.
-	ActiveShares int   `json:"activeShares"`
+	ActiveShares int `json:"activeShares"`
+	// Shares counts the shares active now, as the Shares page lists them: what the header shows.
+	Shares       int   `json:"shares"`
 	Files        int   `json:"files"` // on the volume
 	Bytes        int64 `json:"bytes"`
 	LockedShares int   `json:"lockedShares"`
@@ -48,7 +50,10 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return st, err
 	}
 	for _, sh := range list {
-		if sh.State(now) == domain.StateLocked {
+		switch sh.State(now) {
+		case domain.StateActive:
+			st.Shares++
+		case domain.StateLocked:
 			st.LockedShares++
 		}
 	}

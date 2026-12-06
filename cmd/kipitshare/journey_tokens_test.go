@@ -42,6 +42,7 @@ func newToken(t *testing.T, c *client, name string) token {
 
 type status struct {
 	ActiveShares int   `json:"activeShares"`
+	Shares       int   `json:"shares"`
 	Files        int   `json:"files"`
 	Bytes        int64 `json:"bytes"`
 	LockedShares int   `json:"lockedShares"`
@@ -84,7 +85,7 @@ func TestJourneyConverter(t *testing.T) {
 	want(t, "share", bot.do("POST", "/api/v1/shares", map[string]any{"fileId": f.ID, "password": "pw", "maxDownloads": 1,
 		"expiresIn": 86400}, &sh), http.StatusCreated)
 	want(t, "status, shared", bot.do("GET", "/api/v1/status", nil, &st), http.StatusOK)
-	if st != (status{ActiveShares: 1, Files: 1, Bytes: 10}) {
+	if st != (status{ActiveShares: 1, Shares: 1, Files: 1, Bytes: 10}) {
 		t.Errorf("shared: %+v", st)
 	}
 
@@ -94,10 +95,11 @@ func TestJourneyConverter(t *testing.T) {
 	if r := ana.raw("GET", d+"/file", nil, nil); r.status != http.StatusOK || string(r.body) != "0123456789" {
 		t.Fatalf("download: %d %q", r.status, r.body)
 	}
-	// Ended at its limit, but downloaded a moment ago: a resume may follow, the app stays up.
+	// Ended at its limit, but downloaded a moment ago: a resume may follow, the app stays up. The header's count, the
+	// shares active now, is down already.
 	app.clock.add(14 * time.Minute)
 	want(t, "status, just downloaded", bot.do("GET", "/api/v1/status", nil, &st), http.StatusOK)
-	if st.ActiveShares != 1 {
+	if st.ActiveShares != 1 || st.Shares != 0 {
 		t.Errorf("just downloaded: %+v", st)
 	}
 	app.clock.add(2 * time.Minute)
