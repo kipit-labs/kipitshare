@@ -31,6 +31,7 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
+	"github.com/kipit-labs/kipitshare/internal/usecase/tokens"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 	"github.com/kipit-labs/kipitshare/web"
 )
@@ -253,7 +254,8 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	}
 	go sh.Run(ctx, time.Minute)
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
-		Library: lib, ChunkMax: cfg.ChunkMax, Shares: sh}
+		Library: lib, ChunkMax: cfg.ChunkMax, Shares: sh,
+		Tokens: tokens.NewService(st, clock)}
 	app := wired{wait: acc.Wait, close: vol.Close, scan: lib.Scan, sweep: sh.Sweep}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.

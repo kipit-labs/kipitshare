@@ -81,7 +81,26 @@ var ownRoutes = map[string]access{
 	"GET /api/v1/shares":          member,
 	"POST /api/v1/shares":         member,
 	"DELETE /api/v1/shares/{id}":  member,
+	"GET /api/v1/status":          member,
+	"GET /api/v1/activity":        member,
+	"GET /api/v1/tokens":          member,
+	"POST /api/v1/tokens":         member,
+	"DELETE /api/v1/tokens/{id}":  member,
 }
+
+// tokenRoutes are the routes an API token reaches: files, uploads, shares and the status. Every other route answers
+// a token with token_forbidden.
+var tokenRoutes = func() map[string]bool {
+	m := map[string]bool{"GET /api/health": true}
+	for route := range ownRoutes {
+		for _, p := range []string{"/api/v1/files", "/api/v1/uploads", "/api/v1/shares", "/api/v1/status"} {
+			if strings.Contains(route, " "+p) {
+				m[route] = true
+			}
+		}
+	}
+	return m
+}()
 
 func path(pattern string) string {
 	return strings.NewReplacer("{id}", "01JDZ0000000000000000000ZZ", "{sid}", "01JDZ0000000000000000000ZX", "{group}", "admin",
@@ -180,5 +199,25 @@ func TestSplitModePublicListener(t *testing.T) {
 	if r := pub.do("GET", "/d/q9Xc2LmA0vT7hKpR3sWbYe", nil, nil); r.status != http.StatusNotFound ||
 		r.header.Get("Content-Type") != "text/html; charset=utf-8" || r.header.Get("Content-Security-Policy") == "" {
 		t.Errorf("a link: %d %v", r.status, r.header)
+	}
+}
+
+// An API token reaches files, uploads, shares and the status, as the user who made it; any other route, the
+// accounts' and the admin pages' included, refuses it before anything else.
+func TestTokenScope(t *testing.T) {
+	app := newTestApp(t)
+	adm := app.setUp(t)
+	bot := app.bot(t, newToken(t, adm, "scope").Secret)
+	for route := range routeAccess {
+		method, pattern, _ := strings.Cut(route, " ")
+		t.Run(route, func(t *testing.T) {
+			r := bot.do(method, path(pattern), "{}", nil)
+			switch refused := r.status == http.StatusForbidden && (method == http.MethodHead || r.code() == "token_forbidden"); {
+			case tokenRoutes[route] && (refused || r.status == http.StatusUnauthorized):
+				t.Errorf("token refused: %d %s", r.status, r)
+			case !tokenRoutes[route] && !refused:
+				t.Errorf("token let through: %d %s", r.status, r)
+			}
+		})
 	}
 }
