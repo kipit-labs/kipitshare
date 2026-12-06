@@ -14,13 +14,13 @@ import { App } from "./App";
 import { ApiError } from "./lib/api";
 import { errorMessage } from "./lib/errors";
 import { AdminInvites, AdminLayout, AdminMembers } from "./features/admin/Admin";
-import { Activity, KeyRound } from "lucide-react";
 
 import { Layout } from "./features/layout/Layout";
 import { LibraryPage } from "./features/library/Library";
 import { Me } from "./features/me/Me";
 import { SharesPage } from "./features/shares/Shares";
-import { Soon } from "./features/pages/Soon";
+import { ActivityPage } from "./features/activity/Activity";
+import { TokensPage } from "./features/tokens/Tokens";
 
 // A 401 anywhere means the session (or the sign-in waiting for its second step) is gone: re-check auth to show the
 // sign-in. An admin action asking for a fresh second factor turns the admin pages to asking for one.
@@ -59,8 +59,8 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <LibraryPage /> },
           { path: "shares", element: <SharesPage /> },
-          { path: "activity", element: <Soon page="activity" icon={Activity} /> },
-          { path: "tokens", element: <Soon page="tokens" icon={KeyRound} /> },
+          { path: "activity", element: <ActivityPage /> },
+          { path: "tokens", element: <TokensPage /> },
           { path: "settings", element: <Me /> },
           {
             path: "admin",
