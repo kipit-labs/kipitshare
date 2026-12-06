@@ -1,4 +1,4 @@
-import { Download, Eye, EyeOff, Link2Off } from "lucide-react";
+import { CircleCheck, Download, Eye, EyeOff, File, Link2Off } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 // The kit's button styles and input, not its Button: that one brings tooltips, too heavy for the page's budget.
 import { buttonVariants } from "@kipit-labs/kipitidy/button";
@@ -78,7 +78,14 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
   const [shown, setShown] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [busy, setBusy] = useState(false);
-  const until = new Date(info.expiresAt).toLocaleString(lang, { dateStyle: "long", timeStyle: "short" });
+  const until = new Date(info.expiresAt).toLocaleString(lang, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const label = `${w.download} ${size(info.size, lang)}`;
 
   const unlock = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,23 +109,39 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
   };
 
   return (
-    <section aria-labelledby={`${field}-name`} className="space-y-5 rounded-xl border bg-card p-5 shadow-sm">
-      <div className="space-y-1">
-        <h1 id={`${field}-name`} className="font-heading text-xl font-semibold tracking-tight break-words">
+    <section aria-labelledby={`${field}-name`} className="space-y-4 rounded-xl border bg-card p-6 shadow-sm">
+      <span className="flex size-13 items-center justify-center rounded-xl bg-muted">
+        <File className="size-6" aria-hidden />
+      </span>
+      <div className="space-y-1.5">
+        <p className="text-sm text-muted-foreground">{w.shared}</p>
+        <h1 id={`${field}-name`} className="font-heading text-2xl leading-tight font-semibold tracking-tight break-words">
           {info.name}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {[size(info.size, lang), info.downloadsLeft !== null && w.left(info.downloadsLeft)].filter(Boolean).join(" · ")}
-        </p>
-        <p className="text-sm text-muted-foreground">{w.until(until)}</p>
       </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">{w.size}</dt>
+        <dd className="font-mono">{size(info.size, lang)}</dd>
+        {info.downloadsLeft !== null && (
+          <>
+            <dt className="text-muted-foreground">{w.left}</dt>
+            <dd>{info.downloadsLeft}</dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">{w.until}</dt>
+        <dd>{until}</dd>
+      </dl>
       {unlocked ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <p role="status" className="flex items-center gap-2 text-sm font-medium">
+            <CircleCheck className="size-4" aria-hidden />
+            {w.unlocked}
+          </p>
           <a href={`${base}/file`} className={buttonVariants({ size: "lg", className: "w-full" })}>
             <Download />
-            {w.download}
+            {label}
           </a>
-          <p className="text-sm text-muted-foreground">{w.resume}</p>
+          <p className="text-sm text-muted-foreground">{info.password ? `${w.resume} ${w.noPassword}` : w.resume}</p>
         </div>
       ) : (
         <form onSubmit={unlock} className="space-y-3">
@@ -160,7 +183,7 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
           )}
           <button type="submit" disabled={busy} className={buttonVariants({ size: "lg", className: "w-full" })}>
             <Download />
-            {w.download}
+            {label}
           </button>
         </form>
       )}
