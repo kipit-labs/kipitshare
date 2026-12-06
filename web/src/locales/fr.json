@@ -96,7 +96,7 @@
     "create": "Créer le partage",
     "createFailed": "Impossible de créer le partage",
     "created": "Partage créé",
-    "createdDescription": "Envoyez le lien et le mot de passe, idéalement dans deux messages. Le mot de passe n'est affiché que maintenant.",
+    "createdDescription": "Envoyez le lien et le mot de passe, idéalement dans deux messages. Le bouton clé de sa ligne les réaffiche tant que le partage est actif.",
     "createdNoPassword": "Toute personne ayant le lien peut télécharger le fichier.",
     "link": "Lien",
     "copyLink": "Copier le lien de {{name}}",
@@ -154,7 +154,9 @@
     "fileAfter": "Fichier ensuite",
     "fileDeleted": "Supprimé",
     "fileKept": "Gardé",
-    "lockedOne": "« {{name}} » est verrouillé après trop de mots de passe erronés : son lien ne fonctionne plus. Révoquez-le et créez un nouveau partage si le fichier est encore attendu."
+    "lockedOne": "« {{name}} » est verrouillé après trop de mots de passe erronés : son lien ne fonctionne plus. Révoquez-le et créez un nouveau partage si le fichier est encore attendu.",
+    "againDescription": "Envoyez le lien et le mot de passe, idéalement dans deux messages.",
+    "showPassword": "Afficher le lien et le mot de passe de {{name}}"
   },
   "activity": {
     "title": "Activité",
@@ -175,7 +177,8 @@
       "download": "{{name}} téléchargé",
       "ended": "{{name}} terminé",
       "wrong_password": "Mauvais mot de passe pour {{name}}",
-      "locked": "{{name}} verrouillé après trop de mots de passe erronés"
+      "locked": "{{name}} verrouillé après trop de mots de passe erronés",
+      "password_viewed": "Mot de passe de {{name}} consulté par {{who}}"
     },
     "reason": {
       "limit": "limite atteinte",
@@ -234,6 +237,8 @@
     "busy": "Le serveur est occupé. Réessayez dans un instant.",
     "invalid_token": "Ce jeton d'API n'existe pas ou a été révoqué.",
     "invalid_token_name": "Le nom d'un jeton fait de 1 à 64 caractères.",
-    "token_forbidden": "Un jeton d'API ne peut pas faire ça : il n'accède qu'aux fichiers, aux envois, aux partages et à l'état."
+    "token_forbidden": "Un jeton d'API ne peut pas faire ça : il n'accède qu'aux fichiers, aux envois, aux partages et à l'état.",
+    "not_your_share": "Seuls le créateur du partage et les admins peuvent voir son mot de passe.",
+    "password_not_kept": "Ce mot de passe n'existe plus : il est oublié à la fin du partage, et les anciens partages ne l'ont jamais gardé."
   }
 }

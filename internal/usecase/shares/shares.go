@@ -27,9 +27,12 @@ const (
 var (
 	ErrInvalidShare = domain.Coded(domain.ErrInvalid, "invalid_share", "a share needs a file of the library, an end "+
 		"within a year, at least one download, a password of at most 256 bytes and a display name of at most 255")
-	ErrWrongPassword = domain.Coded(domain.ErrUnauthorized, "wrong_password", "wrong password")
-	ErrRateLimited   = domain.Coded(domain.ErrLimited, "rate_limited", "too many wrong passwords: try again in a minute")
-	ErrBusy          = domain.Coded(domain.ErrUnavailable, "busy", "too many requests at once: try again shortly")
+	ErrWrongPassword   = domain.Coded(domain.ErrUnauthorized, "wrong_password", "wrong password")
+	ErrRateLimited     = domain.Coded(domain.ErrLimited, "rate_limited", "too many wrong passwords: try again in a minute")
+	ErrBusy            = domain.Coded(domain.ErrUnavailable, "busy", "too many requests at once: try again shortly")
+	ErrNotYourShare    = domain.Coded(domain.ErrForbidden, "not_your_share", "only the share's creator and the admins see its password")
+	ErrPasswordNotKept = domain.Coded(domain.ErrConflict, "password_not_kept", "the password of an ended share, or of one made "+
+		"before kipitshare kept them, is gone")
 )
 
 // invalid is ErrInvalidShare naming field.
@@ -41,6 +44,7 @@ func invalid(field string) error {
 
 type Service struct {
 	repo   domain.ShareRepository
+	users  domain.UserRepository
 	lib    *library.Service
 	open   domain.Opener
 	hasher domain.PasswordHasher
@@ -53,9 +57,9 @@ type Service struct {
 	publicURL     string
 }
 
-func NewService(repo domain.ShareRepository, lib *library.Service, open domain.Opener, hasher domain.PasswordHasher,
+func NewService(repo domain.ShareRepository, users domain.UserRepository, lib *library.Service, open domain.Opener, hasher domain.PasswordHasher,
 	clock domain.Clock, log *slog.Logger, publicURL string) *Service {
-	return &Service{repo: repo, lib: lib, open: open, hasher: hasher, clock: clock, log: log, publicURL: publicURL,
+	return &Service{repo: repo, users: users, lib: lib, open: open, hasher: hasher, clock: clock, log: log, publicURL: publicURL,
 		hashing: newGate(8), byIP: newLimiter(5, time.Minute), byShare: newLimiter(5, time.Minute), serving: newSlots(16, 128)}
 }
 
@@ -95,7 +99,7 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 	case err != nil:
 		return domain.Share{}, err
 	}
-	sh := domain.Share{ID: ids.Secret(16), FileID: f.ID, CreatedBy: owner, DisplayName: strings.TrimSpace(n.DisplayName),
+	sh := domain.Share{ID: ids.Secret(16), FileID: f.ID, CreatedBy: owner, DisplayName: strings.TrimSpace(n.DisplayName), Password: n.Password,
 		MaxDownloads: n.MaxDownloads, ExpiresAt: end, DeleteFileOnEnd: f.Origin == domain.OriginUpload, CreatedAt: now, File: f}
 	if n.DeleteFileOnEnd != nil {
 		sh.DeleteFileOnEnd = *n.DeleteFileOnEnd
@@ -109,6 +113,30 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 		}
 	}
 	return sh, s.repo.AddShare(ctx, sh)
+}
+
+// Password is share id's password, for its creator or an admin (viewer): "" for a share without one. The activity
+// log keeps who saw it.
+func (s *Service) Password(ctx context.Context, id, viewer string) (string, error) {
+	sh, err := s.repo.GetShare(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	u, err := s.users.GetUser(ctx, viewer)
+	if err != nil {
+		return "", err
+	}
+	now := s.clock.Now()
+	switch {
+	case sh.CreatedBy != u.ID && !u.IsAdmin():
+		return "", ErrNotYourShare
+	case sh.PasswordHash == "":
+		return "", nil
+	case sh.Password == "" || sh.State(now) == domain.StateEnded:
+		return "", ErrPasswordNotKept
+	}
+	return sh.Password, s.repo.AddEvent(ctx, domain.Event{Kind: domain.EventPasswordViewed, ShareID: sh.ID, FileID: sh.FileID,
+		Detail: u.Name, At: now})
 }
 
 // ends is when a new share ends: one of its end date and its life, after now and within a year.

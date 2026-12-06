@@ -67,6 +67,11 @@ func TestJourneyShares(t *testing.T) {
 	want(t, "share the drop", adm.do("POST", "/api/v1/shares", map[string]any{"fileId": drop.ID, "expiresIn": 3600}, &kept),
 		http.StatusCreated)
 	d := "/d/" + one.ID
+	var pw struct{ Password string }
+	want(t, "password back", adm.do("GET", "/api/v1/shares/"+one.ID+"/password", nil, &pw), http.StatusOK)
+	if pw.Password != "correct horse" {
+		t.Errorf("password back: %q", pw.Password)
+	}
 	if !strings.HasSuffix(one.URL, d) {
 		t.Errorf("url %q", one.URL)
 	}
@@ -90,6 +95,8 @@ func TestJourneyShares(t *testing.T) {
 	if s := adm.shares("ended")[one.ID]; s.Downloads != 1 || s.EndReason != "limit" {
 		t.Fatalf("after the download: %+v", s)
 	}
+	want(t, "password of an ended share", adm.do("GET", "/api/v1/shares/"+one.ID+"/password", nil, nil), http.StatusConflict,
+		"password_not_kept")
 	want(t, "next recipient", app.recipient(t).raw("POST", d+"/unlock", strings.NewReader(`{"password":"correct horse"}`), nil),
 		http.StatusNotFound, "not_found")
 	want(t, "again, resumed", ana.raw("GET", d+"/file", nil, map[string]string{"Range": "bytes=8-"}), http.StatusPartialContent)
@@ -131,7 +138,7 @@ func TestJourneyShares(t *testing.T) {
 		kinds = append(kinds, string(e.Kind)+":"+e.Detail)
 	}
 	got, _ := json.Marshal(kinds)
-	for _, k := range []string{"upload:film.mkv", "drop:dropped.iso", "wrong_password:", "download:", "ended:limit", "ended:expired",
+	for _, k := range []string{"upload:film.mkv", "drop:dropped.iso", "password_viewed:", "wrong_password:", "download:", "ended:limit", "ended:expired",
 		"delete:film.mkv"} {
 		if !strings.Contains(string(got), `"`+k) {
 			t.Errorf("no %s event in %s", k, got)

@@ -38,6 +38,7 @@ type Share struct {
 	CreatedBy       string
 	DisplayName     string // "" for the file's name
 	PasswordHash    string // "" for no password
+	Password        string // the password itself, for its creator and the admins; "" for none, and once ended
 	MaxDownloads    *int   // nil for unlimited
 	Downloads       int
 	ExpiresAt       time.Time
@@ -104,14 +105,15 @@ type DownloadSession struct {
 type EventKind string
 
 const (
-	EventUpload        EventKind = "upload"
-	EventDrop          EventKind = "drop"
-	EventMissing       EventKind = "missing"
-	EventDelete        EventKind = "delete"
-	EventDownload      EventKind = "download"
-	EventEnded         EventKind = "ended" // Detail is the reason
-	EventWrongPassword EventKind = "wrong_password"
-	EventLocked        EventKind = "locked"
+	EventUpload         EventKind = "upload"
+	EventDrop           EventKind = "drop"
+	EventMissing        EventKind = "missing"
+	EventDelete         EventKind = "delete"
+	EventDownload       EventKind = "download"
+	EventEnded          EventKind = "ended" // Detail is the reason
+	EventWrongPassword  EventKind = "wrong_password"
+	EventLocked         EventKind = "locked"
+	EventPasswordViewed EventKind = "password_viewed" // Detail is who saw it
 )
 
 // Event is one line of the activity log. The store writes it with the change it records.
@@ -158,6 +160,8 @@ type ShareRepository interface {
 	// Forget drops the sessions expired before sessions and the events older than events.
 	Forget(ctx context.Context, sessions, events time.Time) error
 
+	// AddEvent writes an event no change goes with.
+	AddEvent(ctx context.Context, e Event) error
 	// ListEvents is the activity log, newest first: limit events older than the event before ("" for the newest).
 	ListEvents(ctx context.Context, before string, limit int) ([]Event, error)
 }

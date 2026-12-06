@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, Plus, Share2 } from "lucide-react";
+import { KeyRound, Lock, Plus, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@kipit-labs/kipitidy/badge";
@@ -13,11 +13,12 @@ import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 import { Tip } from "@kipit-labs/kipitidy/tooltip";
 
-import { api, type Share } from "@/lib/api";
+import { api, isAdmin, type Share } from "@/lib/api";
+import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { dateTime, relative } from "@/lib/when";
 
-import { NewShareDialog } from "./NewShare";
+import { NewShareDialog, SentDialog } from "./NewShare";
 
 const TABS = ["active", "ended", "all"] as const;
 type Tab = (typeof TABS)[number];
@@ -185,6 +186,7 @@ function Ends({ share: s, now }: { share: Share; now: Date }) {
 function Actions({ share: s }: { share: Share }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const me = useMe();
   const revoke = useMutation({
     mutationFn: () => api.revokeShare(s.id),
     onSuccess: () => {
@@ -196,6 +198,16 @@ function Actions({ share: s }: { share: Share }) {
   return (
     <span className="inline-flex items-center gap-1">
       <CopyButton value={s.url} label={t("shares.copyLink", { name: s.name })} />
+      {s.password && s.state !== "ended" && (s.createdBy === me.id || isAdmin(me)) && (
+        <SentDialog
+          share={s}
+          trigger={
+            <Button variant="ghost" size="icon-sm" aria-label={t("shares.showPassword", { name: s.name })}>
+              <KeyRound />
+            </Button>
+          }
+        />
+      )}
       {s.state !== "ended" && (
         <ConfirmDialog
           trigger={

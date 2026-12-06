@@ -3,6 +3,7 @@ import {
   Activity as ActivityIcon,
   CircleOff,
   Download,
+  Eye,
   FileQuestion,
   FolderInput,
   KeyRound,
@@ -33,10 +34,11 @@ const icons: Record<EventKind, LucideIcon> = {
   ended: CircleOff,
   wrong_password: KeyRound,
   locked: Lock,
+  password_viewed: Eye,
 };
 
 /** The events about a share; the others are about a file. */
-const ofShare = (k: EventKind) => k === "download" || k === "ended" || k === "wrong_password" || k === "locked";
+const ofShare = (k: EventKind) => k !== "upload" && k !== "drop" && k !== "missing" && k !== "delete";
 
 /** The activity log, newest first, 50 at a time: a table on desktops, a list on phones. */
 export function ActivityPage() {
@@ -126,7 +128,7 @@ function Line({ event: e }: { event: ActivityEvent }) {
     <div className="flex min-w-0 items-start gap-2">
       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 break-words">
-        {t(`activity.events.${e.kind}`, { name })}
+        {t(`activity.events.${e.kind}`, { name, who: e.detail })}
         {e.kind === "ended" && e.detail && <span className="text-muted-foreground"> · {t(`activity.reason.${e.detail}`)}</span>}
       </span>
     </div>

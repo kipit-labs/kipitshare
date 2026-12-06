@@ -275,7 +275,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	go lib.Run(ctx, cfg.ScanInterval)
-	sh := shares.NewService(st, lib, vol, security.Argon2{}, clock, log, cfg.PublicURL)
+	sh := shares.NewService(st, st, lib, vol, security.Argon2{}, clock, log, cfg.PublicURL)
 	if err := sh.Sweep(ctx); err != nil {
 		_ = vol.Close()
 		return wired{}, err
