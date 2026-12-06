@@ -26,8 +26,11 @@ func coded(kind error, code, msg string) *domain.Error {
 
 const tusVersion = "1.0.0"
 
-// owner is who the request acts for: the signed-in user. API tokens (phase 4) give their own user here.
+// owner is who the request acts for: the API token's user, or the signed-in user.
 func (a *API) owner(r *http.Request) string {
+	if id, ok := r.Context().Value(tokenUser{}).(string); ok {
+		return id
+	}
 	u, _, _ := a.acc.User(r)
 	return u.ID
 }

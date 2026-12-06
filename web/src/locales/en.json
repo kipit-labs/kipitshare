@@ -163,6 +163,9 @@
     "invalid_share": "This share can't be made as asked: check the file, the end date, the downloads and the password.",
     "wrong_password": "Wrong password.",
     "rate_limited": "Too many tries. Wait a minute, then try again.",
-    "busy": "The server is busy. Try again in a moment."
+    "busy": "The server is busy. Try again in a moment.",
+    "invalid_token": "No such API token, or it was revoked.",
+    "invalid_token_name": "A token's name is 1 to 64 characters.",
+    "token_forbidden": "An API token can't do this: it reaches files, uploads, shares and the status only."
   }
 }

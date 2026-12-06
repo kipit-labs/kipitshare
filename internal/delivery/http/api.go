@@ -18,6 +18,7 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
+	"github.com/kipit-labs/kipitshare/internal/usecase/tokens"
 	"github.com/kipit-labs/kipitshare/internal/usecase/users"
 )
 
@@ -34,6 +35,7 @@ type Services struct {
 	Library  *library.Service
 	ChunkMax int64
 	Shares   *shares.Service
+	Tokens   *tokens.Service
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
@@ -67,10 +69,11 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 	a.mountAccounts(mux, s)
 	a.mountLibrary(mux, s.Library, s.ChunkMax)
 	a.mountShares(mux, s.Shares)
+	a.mountTokens(mux, s.Tokens, s.Shares)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, accountshttp.CodeNotFound, "no such endpoint", nil)
 	})
-	a.handler = a.acc.Protect(mux)
+	a.handler = a.bearer(mux, s.Tokens, a.acc.Protect(mux))
 	return a
 }
 

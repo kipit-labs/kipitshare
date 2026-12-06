@@ -170,6 +170,9 @@
     "invalid_share": "Ce partage ne peut pas être créé ainsi : vérifiez le fichier, la date de fin, les téléchargements et le mot de passe.",
     "wrong_password": "Mot de passe incorrect.",
     "rate_limited": "Trop d'essais. Attendez une minute, puis réessayez.",
-    "busy": "Le serveur est occupé. Réessayez dans un instant."
+    "busy": "Le serveur est occupé. Réessayez dans un instant.",
+    "invalid_token": "Ce jeton d'API n'existe pas ou a été révoqué.",
+    "invalid_token_name": "Le nom d'un jeton fait de 1 à 64 caractères.",
+    "token_forbidden": "Un jeton d'API ne peut pas faire ça : il n'accède qu'aux fichiers, aux envois, aux partages et à l'état."
   }
 }
