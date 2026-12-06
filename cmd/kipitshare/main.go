@@ -12,12 +12,14 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
 	kipitidclient "github.com/kipit-labs/kipitid/client"
+	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/kipit-labs/kipitshare/internal/config"
 	httpdelivery "github.com/kipit-labs/kipitshare/internal/delivery/http"
@@ -77,17 +79,16 @@ func serve() error {
 		return err
 	}
 	defer func() { _ = app.close() }()
-	servers := []*http.Server{server(ctx, cfg.Addr, app.both)}
-	serves := []string{"all"}
-	if cfg.AdminAddr != "" {
-		servers = []*http.Server{server(ctx, cfg.Addr, app.public), server(ctx, cfg.AdminAddr, app.admin)}
-		serves = []string{"download links", "admin"}
-	}
+	servers := listeners(ctx, cfg, app)
 	errc := make(chan error, len(servers))
-	for i, srv := range servers {
+	for _, srv := range servers {
 		go func() {
-			log.Info("kipitshare listening", "addr", srv.Addr, "serves", serves[i], "version", version)
-			errc <- srv.ListenAndServe()
+			log.Info("kipitshare listening", "addr", srv.Addr, "serves", srv.serves, "tls", srv.TLSConfig != nil, "version", version)
+			if srv.TLSConfig != nil {
+				errc <- srv.ListenAndServeTLS("", "")
+			} else {
+				errc <- srv.ListenAndServe()
+			}
 		}()
 	}
 	select {
@@ -104,6 +105,33 @@ func serve() error {
 	}
 	app.wait()
 	return err
+}
+
+// listener is a server and what it serves, for the log.
+type listener struct {
+	*http.Server
+	serves string
+}
+
+// listeners are the servers cfg asks for: one for everything, or the public and the admin ones in split mode. With
+// built-in TLS the public one gets its certificates from Let's Encrypt on the first handshake for a name it serves
+// (nothing is fetched at start-up), and KIPITSHARE_ACME_HTTP_ADDR adds a plain listener that answers HTTP-01 and
+// sends the rest to https.
+func listeners(ctx context.Context, cfg config.Config, app wired) []listener {
+	list := []listener{{server(ctx, cfg.Addr, app.both), "all"}}
+	if cfg.AdminAddr != "" {
+		list = []listener{{server(ctx, cfg.Addr, app.public), "download links"}, {server(ctx, cfg.AdminAddr, app.admin), "admin"}}
+	}
+	if len(cfg.TLSDomains) == 0 {
+		return list
+	}
+	m := &autocert.Manager{Prompt: autocert.AcceptTOS, HostPolicy: autocert.HostWhitelist(cfg.TLSDomains...),
+		Cache: autocert.DirCache(filepath.Join(cfg.DataDir, "acme")), Email: cfg.ACMEEmail}
+	list[0].TLSConfig = m.TLSConfig()
+	if cfg.ACMEHTTPAddr != "" {
+		list = append(list, listener{server(ctx, cfg.ACMEHTTPAddr, m.HTTPHandler(nil)), "ACME challenges, redirects to https"})
+	}
+	return list
 }
 
 func server(ctx context.Context, addr string, h http.Handler) *http.Server {
