@@ -86,7 +86,7 @@ Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it
 | `KIPITSHARE_ACME_HTTP_ADDR` | | A plain HTTP listener for HTTP-01 challenges that redirects everything else to https |
 | `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites and password resets; no host, no mail |
 | `KIPITSHARE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Sign in with an OpenID Connect provider ([kipitid](#signing-in-with-kipitid)) |
-| `KIPITSHARE_LOCAL_LOGIN` | `true` | `false`: the provider is the only way in |
+| `KIPITSHARE_LOCAL_LOGIN` | `true` | `false`: the provider is the only way in. The sign-in page then goes straight to the provider, except just after signing out or leaving, or when a sign-in there failed. |
 
 A container memory limit of 64 MiB is enough.
 
