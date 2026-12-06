@@ -22,6 +22,7 @@ type shareRow struct {
 	CreatedBy       string `bun:",nullzero"`
 	DisplayName     string
 	PasswordHash    string
+	Password        string `bun:",notnull"`
 	MaxDownloads    *int
 	Downloads       int `bun:",notnull"`
 	ExpiresAt       time.Time
@@ -35,7 +36,7 @@ type shareRow struct {
 }
 
 func (r shareRow) domain() domain.Share {
-	s := domain.Share{ID: r.ID, FileID: r.FileID, CreatedBy: r.CreatedBy, DisplayName: r.DisplayName, PasswordHash: r.PasswordHash,
+	s := domain.Share{ID: r.ID, FileID: r.FileID, CreatedBy: r.CreatedBy, DisplayName: r.DisplayName, PasswordHash: r.PasswordHash, Password: r.Password,
 		MaxDownloads: r.MaxDownloads, Downloads: r.Downloads, ExpiresAt: r.ExpiresAt, DeleteFileOnEnd: r.DeleteFileOnEnd, EndedAt: r.EndedAt,
 		EndReason: domain.EndReason(r.EndReason), FailedAttempts: r.FailedAttempts, LockedAt: r.LockedAt, CreatedAt: r.CreatedAt}
 	if r.File != nil {
@@ -76,8 +77,12 @@ func event(ctx context.Context, db bun.IDB, e domain.Event) error {
 	return err
 }
 
+func (s *Store) AddEvent(ctx context.Context, e domain.Event) error {
+	return mapErr(event(ctx, s.db, e))
+}
+
 func (s *Store) AddShare(ctx context.Context, sh domain.Share) error {
-	row := shareRow{ID: sh.ID, FileID: sh.FileID, CreatedBy: sh.CreatedBy, DisplayName: sh.DisplayName, PasswordHash: sh.PasswordHash,
+	row := shareRow{ID: sh.ID, FileID: sh.FileID, CreatedBy: sh.CreatedBy, DisplayName: sh.DisplayName, PasswordHash: sh.PasswordHash, Password: sh.Password,
 		MaxDownloads: sh.MaxDownloads, ExpiresAt: stamp(sh.ExpiresAt), DeleteFileOnEnd: sh.DeleteFileOnEnd, CreatedAt: stamp(sh.CreatedAt)}
 	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
 	return mapErr(err)
@@ -106,7 +111,7 @@ func end(ctx context.Context, tx bun.Tx, q func(*bun.UpdateQuery) *bun.UpdateQue
 		ID     string
 		FileID string
 	}
-	upd := tx.NewUpdate().Model((*shareRow)(nil)).Set("end_reason = ?", reason).Where("ended_at IS NULL")
+	upd := tx.NewUpdate().Model((*shareRow)(nil)).Set("end_reason = ?", reason).Set("password = ''").Where("ended_at IS NULL")
 	if reason == domain.EndExpired {
 		upd = upd.Set("ended_at = expires_at")
 	} else {

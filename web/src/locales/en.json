@@ -90,7 +90,7 @@
     "create": "Create share",
     "createFailed": "Couldn't create the share",
     "created": "Share created",
-    "createdDescription": "Send the link and the password, ideally in two messages. The password is shown only now.",
+    "createdDescription": "Send the link and the password, ideally in two messages. Their row's key button shows them again while the share is on.",
     "createdNoPassword": "Anyone with the link can download the file.",
     "link": "Link",
     "copyLink": "Copy the link of {{name}}",
@@ -145,7 +145,9 @@
     "fileAfter": "File after",
     "fileDeleted": "Deleted",
     "fileKept": "Kept",
-    "lockedOne": "“{{name}}” is locked after too many wrong passwords: its link no longer works. Revoke it and make a new share if they still need the file."
+    "lockedOne": "“{{name}}” is locked after too many wrong passwords: its link no longer works. Revoke it and make a new share if they still need the file.",
+    "againDescription": "Send the link and the password, ideally in two messages.",
+    "showPassword": "Show the link and password of {{name}}"
   },
   "activity": {
     "title": "Activity",
@@ -166,7 +168,8 @@
       "download": "{{name}} downloaded",
       "ended": "{{name}} ended",
       "wrong_password": "Wrong password for {{name}}",
-      "locked": "{{name}} locked after too many wrong passwords"
+      "locked": "{{name}} locked after too many wrong passwords",
+      "password_viewed": "Password of {{name}} seen by {{who}}"
     },
     "reason": {
       "limit": "limit reached",
@@ -223,6 +226,8 @@
     "busy": "The server is busy. Try again in a moment.",
     "invalid_token": "No such API token, or it was revoked.",
     "invalid_token_name": "A token's name is 1 to 64 characters.",
-    "token_forbidden": "An API token can't do this: it reaches files, uploads, shares and the status only."
+    "token_forbidden": "An API token can't do this: it reaches files, uploads, shares and the status only.",
+    "not_your_share": "Only the share's creator and the admins can see its password.",
+    "password_not_kept": "This password is gone: it's forgotten once the share ends, and older shares never kept it."
   }
 }

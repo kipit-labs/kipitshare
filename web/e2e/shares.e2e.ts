@@ -84,11 +84,22 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await navTo(admin, "Shares");
   await expect(item(admin, phone, name)).toContainText("1 of 3");
   await expect(item(admin, phone, name)).toContainText("Active");
+  // The owner gets the link and the password back, and the activity log says so.
+  await item(admin, phone, name).getByRole("button", { name: `Show the link and password of ${name}` }).click();
+  const again = admin.getByRole("dialog", { name });
+  await expect(again.getByText(password, { exact: true })).toBeVisible();
+  await expect(again.getByRole("figure")).toContainText(`${link} Password: ${password}`);
+  await again.getByRole("button", { name: "Done" }).click();
+  await expect(again).toBeHidden();
+  await navTo(admin, "Activity");
+  await expect(item(admin, phone, `Password of ${name} seen by `)).toBeVisible();
+  await navTo(admin, "Shares");
   await item(admin, phone, name).getByRole("button", { name: `Revoke ${name}` }).click();
   await admin.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
   await expect(item(admin, phone, name)).toBeHidden();
   await admin.getByRole("radio", { name: /^Ended/ }).click();
   await expect(item(admin, phone, name)).toContainText("Ended · revoked");
+  await expect(item(admin, phone, name).getByRole("button", { name: `Show the link and password of ${name}` })).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "This link doesn't work", level: 1 })).toBeVisible();

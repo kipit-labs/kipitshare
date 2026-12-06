@@ -55,12 +55,14 @@ phone-first card that stays a card on a desktop.
   from a short list, or 12 characters from an alphabet without look-alikes), max downloads (1, 3, 10, Unlimited,
   or a number), ends in (1 day, 7 days, 30 days; 7 by default), "Delete the file when the share ends" (on for an
   upload, off for a drop). Created, the dialog shows the link and the password, each with a copy button, and "Copy
-  both" (two lines in the owner's language). The password is shown only then: it is stored hashed.
+  both" (two lines in the owner's language). The share's creator and the admins can open that card again from the
+  share's row while it is on; each view goes in the activity log.
 - **Shares** — tabs Active, Ended, All; each share: display name, file, state badge (Active, Ended with why: limit,
   expired, revoked, file deleted; Locked; File missing), downloads `n of m`, ends (relative, the date on hover or
-  focus), actions Copy link and Revoke. Locked shares are flagged in the sidebar count too.
+  focus), actions Copy link, Show link and password (a password share on, for its creator or an admin) and Revoke. Locked shares are flagged in the sidebar count too.
 - **Activity** — newest first, 50 a page: time, share, what happened (download finished, share ended and why, wrong
-  password, share locked, file uploaded, dropped, deleted, missing), and the IP for public events.
+  password, share locked, password seen and by whom, file uploaded, dropped, deleted, missing), and the IP for public
+  events.
 - **API tokens** — name, created, last used, Revoke; New token shows the token once with a copy button.
 
 ## Features in v1, and what waits
@@ -101,7 +103,9 @@ phone-first card that stays a card on a desktop.
 
 ### Shares
 - **id:** 128 random bits, base64url, 22 characters; it is the link (`{KIPITSHARE_PUBLIC_URL}/d/{id}`).
-- **password:** argon2id hash; optional, on by default in the UI.
+- **password:** argon2id hash, which unlocking checks; optional, on by default in the UI. The password itself is kept
+  too, in plain text, so its creator and the admins can send it again: anyone who can read the database can read the
+  files beside it on the volume, so sealing it would protect little. It is wiped when the share ends.
 - **max downloads:** a number from 1, or unlimited (NULL).
 - **ends:** `expiresAt` (a date) or `expiresIn` (seconds); the UI offers 1, 7 and 30 days; at most a year.
 - **display name:** optional, the file's name by default.
@@ -234,9 +238,9 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `settings` | key, value | instance values made on first start |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
-| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` `''` for no password; `max_downloads` NULL for unlimited |
+| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
-| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended; written by the store in the transaction of the change it records |
+| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`); written by the store in the transaction of the change it records |
 | `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user; one scope in v1, so no scope column yet |
 
 A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
@@ -272,7 +276,8 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
 | GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
 | POST | `/api/v1/shares` | `{fileId, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
-| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, file {id, path, size, origin, missingAt?}}`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
+| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}}`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
+| GET | `/api/v1/shares/{id}/password` | `{password}` (`""` for a share without one) to the share's creator or an admin, `Cache-Control: no-store`, logged as `password_viewed`; `403 not_your_share` for another member, `409 password_not_kept` once ended or for a share made before passwords were kept, `404 not_found` |
 | DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
 | GET | `/api/v1/status` | `{activeShares, shares, files, bytes, lockedShares, free}`: `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
 | GET | `/api/v1/history?before={eventId}` | a session only: 50 events a page, newest first, `{id, kind, shareId?, fileId?, ip?, detail?, at, shareName?, filePath?}`; the names are the share's and the file's now, absent once gone; `ip` on the recipients' events |
@@ -280,7 +285,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 
 Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (with `params.field`),
-`insufficient_storage`, `chunk_too_large`, `offset_mismatch`, `upload_busy`, `wrong_password`, `rate_limited`,
+`insufficient_storage`, `chunk_too_large`, `offset_mismatch`, `upload_busy`, `wrong_password`, `rate_limited`, `not_your_share`, `password_not_kept`,
 `busy`, `unauthorized`, `forbidden`, `invalid_token` (401: no such token, or revoked), `invalid_token_name`,
 `token_forbidden` (403: a route tokens don't reach).
 

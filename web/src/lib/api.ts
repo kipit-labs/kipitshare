@@ -79,6 +79,8 @@ export type Share = {
   deleteFileOnEnd: boolean;
   failedAttempts: number;
   createdAt: string;
+  /** The user who made it; absent once deleted. */
+  createdBy?: string;
   file: { id: string; path: string; size: number; origin: "upload" | "drop"; missingAt?: string };
 };
 
@@ -103,7 +105,7 @@ export type NewToken = Token & { secret: string };
  * those active now (the header's count); free is what an upload may take. */
 export type Status = { activeShares: number; shares: number; files: number; bytes: number; lockedShares: number; free: number };
 
-export type EventKind = "upload" | "drop" | "missing" | "delete" | "download" | "ended" | "wrong_password" | "locked";
+export type EventKind = "upload" | "drop" | "missing" | "delete" | "download" | "ended" | "wrong_password" | "locked" | "password_viewed";
 
 /** An event of the activity log: shareName and filePath name them as they are now, "" once gone; detail is an ended
  * share's reason. */
@@ -127,6 +129,7 @@ export const api = {
   cancelUpload: (id: string) => request<void>(`/v1/uploads/${id}`, { method: "DELETE" }),
   shares: () => request<Share[]>("/v1/shares?state=all"),
   createShare: (s: NewShare) => request<Share>("/v1/shares", { method: "POST", body: JSON.stringify(s) }),
+  sharePassword: (id: string) => request<{ password: string }>(`/v1/shares/${id}/password`),
   revokeShare: (id: string) => request<void>(`/v1/shares/${id}`, { method: "DELETE" }),
   status: () => request<Status>("/v1/status"),
   activity: (before = "") => request<ActivityEvent[]>(`/v1/history${before && `?before=${encodeURIComponent(before)}`}`),

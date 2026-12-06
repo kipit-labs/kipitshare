@@ -113,3 +113,66 @@ func TestSharesAPI(t *testing.T) {
 		t.Errorf("expired: %+v", l)
 	}
 }
+
+// A share's password comes back to its creator and the admins while the share is on, each view in the activity log.
+func TestSharePassword(t *testing.T) {
+	a := newAPI(t)
+	admin := session(t, do(a, "POST", "/api/auth/setup", `{"setupToken":"setup","email":"admin@b.c","name":"Admin","password":"correct horse battery"}`, "", ""))
+	ana := member(t, a, "ana@b.c", "Ana")
+	bob := member(t, a, "bob@b.c", "Bob")
+	up := putFile(t, a, "trip.mp4", "0123456789")
+
+	create := func(body string) shareView {
+		t.Helper()
+		w := do(a, "POST", "/api/v1/shares", `{"fileId":"`+up.ID+`","expiresIn":86400`+body+`}`, ana, "")
+		var v shareView
+		if err := json.Unmarshal(w.Body.Bytes(), &v); w.Code != http.StatusCreated || err != nil {
+			t.Fatalf("create: %d %s", w.Code, w.Body)
+		}
+		return v
+	}
+	locked, open := create(`,"password":"oboe-fish"`), create("")
+	if locked.CreatedBy == "" || byID(listShares(t, a, bob, "all"), locked.ID).CreatedBy != locked.CreatedBy {
+		t.Errorf("createdBy: %+v", locked)
+	}
+
+	for who, cookie := range map[string]string{"creator": ana, "admin": admin} {
+		w := do(a, "GET", "/api/v1/shares/"+locked.ID+"/password", "", cookie, "")
+		if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"password":"oboe-fish"}` || w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: %d %s %q", who, w.Code, w.Body, w.Header().Get("Cache-Control"))
+		}
+	}
+	if w := do(a, "GET", "/api/v1/shares/"+locked.ID+"/password", "", bob, ""); w.Code != http.StatusForbidden || code(t, w) != "not_your_share" {
+		t.Errorf("another member: %d %s", w.Code, w.Body)
+	}
+	if w := do(a, "GET", "/api/v1/shares/"+open.ID+"/password", "", ana, ""); w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"password":""}` {
+		t.Errorf("no password: %d %s", w.Code, w.Body)
+	}
+	if w := do(a, "GET", "/api/v1/shares/nope/password", "", ana, ""); w.Code != http.StatusNotFound {
+		t.Errorf("unknown: %d %s", w.Code, w.Body)
+	}
+
+	w := do(a, "GET", "/api/v1/history", "", admin, "")
+	var events []struct{ Kind, ShareID, Detail string }
+	_ = json.Unmarshal(w.Body.Bytes(), &events)
+	viewed := map[string]bool{}
+	for _, e := range events {
+		if e.Kind == "password_viewed" && e.ShareID == locked.ID {
+			viewed[e.Detail] = true
+		}
+	}
+	if len(viewed) != 2 || !viewed["Ana"] || !viewed["Admin"] {
+		t.Errorf("views logged: %s", w.Body)
+	}
+
+	// An ended share forgets its password.
+	if w := do(a, "DELETE", "/api/v1/shares/"+locked.ID, "", ana, ""); w.Code != http.StatusNoContent {
+		t.Fatalf("revoke: %d", w.Code)
+	}
+	if w := do(a, "GET", "/api/v1/shares/"+locked.ID+"/password", "", ana, ""); w.Code != http.StatusConflict || code(t, w) != "password_not_kept" {
+		t.Errorf("ended: %d %s", w.Code, w.Body)
+	}
+	if sh := getShare(t, a, locked.ID); sh.Password != "" || sh.PasswordHash == "" {
+		t.Errorf("ended share keeps %q, hash %q", sh.Password, sh.PasswordHash)
+	}
+}

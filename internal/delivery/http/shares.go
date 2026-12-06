@@ -26,6 +26,7 @@ type shareView struct {
 	DeleteFileOnEnd bool              `json:"deleteFileOnEnd"`
 	FailedAttempts  int               `json:"failedAttempts"`
 	CreatedAt       time.Time         `json:"createdAt"`
+	CreatedBy       string            `json:"createdBy,omitempty"` // the user who made it; "" once deleted
 	File            fileRef           `json:"file"`
 }
 
@@ -42,7 +43,7 @@ func viewShare(sh domain.Share, url string, now time.Time) shareView {
 	v := shareView{ID: sh.ID, URL: url, Name: sh.Name(), DisplayName: sh.DisplayName, State: sh.State(now),
 		EndReason: sh.Reason(now), Downloads: sh.Downloads, MaxDownloads: sh.MaxDownloads, Password: sh.PasswordHash != "",
 		ExpiresAt: sh.ExpiresAt, EndedAt: sh.EndedAt, DeleteFileOnEnd: sh.DeleteFileOnEnd, FailedAttempts: sh.FailedAttempts,
-		CreatedAt: sh.CreatedAt, File: fileRef{ID: sh.File.ID, Path: sh.File.Path, Size: sh.File.Size, Origin: sh.File.Origin,
+		CreatedAt: sh.CreatedAt, CreatedBy: sh.CreatedBy, File: fileRef{ID: sh.File.ID, Path: sh.File.Path, Size: sh.File.Size, Origin: sh.File.Origin,
 			MissingAt: sh.File.MissingAt}}
 	if v.EndedAt == nil && v.State == domain.StateEnded { // past its end, not swept yet
 		v.EndedAt = &v.ExpiresAt
@@ -84,6 +85,11 @@ func (a *API) mountShares(mux *http.ServeMux, sh *shares.Service) {
 			out[i] = viewShare(s, sh.URL(s.ID), now)
 		}
 		writeJSON(w, http.StatusOK, out)
+	})
+	mux.HandleFunc("GET /api/v1/shares/{id}/password", func(w http.ResponseWriter, r *http.Request) {
+		p, err := sh.Password(r.Context(), r.PathValue("id"), a.owner(r))
+		w.Header().Set("Cache-Control", "no-store")
+		a.reply(w, http.StatusOK, map[string]string{"password": p}, err)
 	})
 	mux.HandleFunc("DELETE /api/v1/shares/{id}", func(w http.ResponseWriter, r *http.Request) {
 		a.reply(w, http.StatusNoContent, nil, sh.Revoke(r.Context(), r.PathValue("id")))

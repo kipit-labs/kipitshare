@@ -109,7 +109,10 @@ func TestShares(t *testing.T) {
 	}
 
 	// Wrong passwords count, and lock the share at the 20th.
-	g := addShare(t, s, domain.Share{ID: "guess", FileID: f.ID})
+	g := addShare(t, s, domain.Share{ID: "guess", FileID: f.ID, PasswordHash: "h", Password: "pw"})
+	if g.Password != "pw" {
+		t.Errorf("password kept: %q", g.Password)
+	}
 	for i := 1; i <= domain.LockAfter+1; i++ {
 		locked, err := s.FailPassword(ctx, g.ID, "203.0.113.9", t0)
 		if err != nil || locked != (i >= domain.LockAfter) {
@@ -130,7 +133,7 @@ func TestShares(t *testing.T) {
 	if err := s.EndShare(ctx, "guess", domain.EndRevoked, t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if g, _ = s.GetShare(ctx, "guess"); g.EndReason != domain.EndRevoked || !g.EndedAt.Equal(t0) {
+	if g, _ = s.GetShare(ctx, "guess"); g.EndReason != domain.EndRevoked || !g.EndedAt.Equal(t0) || g.Password != "" || g.PasswordHash != "h" {
 		t.Errorf("revoked: %+v", g)
 	}
 	if err := s.EndShare(ctx, "nope", domain.EndRevoked, t0); !domain.IsKind(err, domain.ErrNotFound) {

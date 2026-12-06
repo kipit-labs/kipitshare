@@ -7,6 +7,7 @@ import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { CopyField } from "@kipit-labs/kipitidy/copy-button";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Label } from "@kipit-labs/kipitidy/label";
+import { Loading } from "@kipit-labs/kipitidy/loading";
 import {
   ResponsiveSheet,
   ResponsiveSheetContent,
@@ -21,6 +22,7 @@ import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { api, type LibraryFile, type Share } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 
 import { day, message } from "./message";
 import { generatePassword, type PasswordKind } from "./password";
@@ -227,20 +229,57 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
   );
 }
 
-function Created({ share, password, onDone }: { share: Share; password: string; onDone: () => void }) {
+/** The link and the password of a share on, shown again to its creator or an admin, opened by trigger. */
+export function SentDialog({ share, trigger }: { share: Share; trigger: ReactNode }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  // gcTime 0: the password leaves memory with the dialog.
+  const password = useQuery({
+    queryKey: ["sharePassword", share.id],
+    queryFn: () => api.sharePassword(share.id),
+    enabled: open,
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+  return (
+    <ResponsiveSheet open={open} onOpenChange={setOpen}>
+      <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>
+      <ResponsiveSheetContent className="max-h-[90svh]">
+        {password.data ? (
+          <Created share={share} password={password.data.password} again onDone={() => setOpen(false)} />
+        ) : (
+          <>
+            <ResponsiveSheetHeader>
+              <ResponsiveSheetTitle>{share.name}</ResponsiveSheetTitle>
+              <ResponsiveSheetDescription>{t("shares.againDescription")}</ResponsiveSheetDescription>
+            </ResponsiveSheetHeader>
+            <div className="px-4 pb-4">
+              {password.isError ? <p role="alert">{errorMessage(password.error)}</p> : <Loading />}
+            </div>
+          </>
+        )}
+      </ResponsiveSheetContent>
+    </ResponsiveSheet>
+  );
+}
+
+/** A share's link and password: once made, or again (SentDialog). */
+function Created({ share, password, again, onDone }: { share: Share; password: string; again?: boolean; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
   const both = message(share, password, t, i18n.language);
   return (
     <>
       <ResponsiveSheetHeader className="flex-row items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Check className="size-4" aria-hidden />
-        </span>
+        {!again && (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Check className="size-4" aria-hidden />
+          </span>
+        )}
         <div className="space-y-1">
-          <ResponsiveSheetTitle>{t("shares.created")}</ResponsiveSheetTitle>
+          <ResponsiveSheetTitle>{again ? share.name : t("shares.created")}</ResponsiveSheetTitle>
           <ResponsiveSheetDescription>
-            {password ? t("shares.createdDescription") : t("shares.createdNoPassword")}
+            {again ? t("shares.againDescription") : password ? t("shares.createdDescription") : t("shares.createdNoPassword")}
           </ResponsiveSheetDescription>
         </div>
       </ResponsiveSheetHeader>

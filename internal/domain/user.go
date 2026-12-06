@@ -20,6 +20,8 @@ type User struct {
 
 // UserRepository keeps what is kipitshare's own of the accounts; the rest is the accounts module's Repo.
 type UserRepository interface {
+	// GetUser is account id; the accounts module's Repo has it too.
+	GetUser(ctx context.Context, id string) (User, error)
 	// UpdateProfile saves u's name and language.
 	UpdateProfile(ctx context.Context, u User) error
 	// ListIdentities are the user's identities at the sign-in provider.

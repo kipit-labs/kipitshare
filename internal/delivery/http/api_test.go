@@ -108,7 +108,7 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 	t.Cleanup(func() { _ = vol.Close() })
 	lib := library.NewService(st, vol, domain.SystemClock{}, log)
 	clock := &testClock{t: time.Now().UTC().Truncate(time.Second)}
-	sh := shares.NewService(st, lib, vol, plainHasher{}, clock, log, cfg.PublicURL)
+	sh := shares.NewService(st, st, lib, vol, plainHasher{}, clock, log, cfg.PublicURL)
 	a := New(Services{Accounts: acc, Users: users.NewService(st, false), Library: lib, ChunkMax: 1 << 20, Shares: sh}, cfg, log)
 	pub, p := http.NewServeMux(), NewPublic(sh, true, log)
 	p.Mount(pub, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
