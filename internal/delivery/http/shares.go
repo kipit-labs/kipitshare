@@ -27,10 +27,11 @@ type shareView struct {
 	FailedAttempts  int               `json:"failedAttempts"`
 	CreatedAt       time.Time         `json:"createdAt"`
 	CreatedBy       string            `json:"createdBy,omitempty"` // the user who made it; "" once deleted
-	File            fileRef           `json:"file"`
+	File            fileRef           `json:"file"`                // the first of its files
+	Files           []fileRef         `json:"files"`               // every file it shares, in order
 }
 
-// fileRef is the file a share shares.
+// fileRef is a file a share shares.
 type fileRef struct {
 	ID        string        `json:"id"`
 	Path      string        `json:"path"`
@@ -39,12 +40,18 @@ type fileRef struct {
 	MissingAt *time.Time    `json:"missingAt,omitempty"`
 }
 
+func refFile(f domain.File) fileRef {
+	return fileRef{ID: f.ID, Path: f.Path, Size: f.Size, Origin: f.Origin, MissingAt: f.MissingAt}
+}
+
 func viewShare(sh domain.Share, url string, now time.Time) shareView {
 	v := shareView{ID: sh.ID, URL: url, Name: sh.Name(), DisplayName: sh.DisplayName, State: sh.State(now),
 		EndReason: sh.Reason(now), Downloads: sh.Downloads, MaxDownloads: sh.MaxDownloads, Password: sh.PasswordHash != "",
 		ExpiresAt: sh.ExpiresAt, EndedAt: sh.EndedAt, DeleteFileOnEnd: sh.DeleteFileOnEnd, FailedAttempts: sh.FailedAttempts,
-		CreatedAt: sh.CreatedAt, CreatedBy: sh.CreatedBy, File: fileRef{ID: sh.File.ID, Path: sh.File.Path, Size: sh.File.Size, Origin: sh.File.Origin,
-			MissingAt: sh.File.MissingAt}}
+		CreatedAt: sh.CreatedAt, CreatedBy: sh.CreatedBy, File: refFile(sh.File), Files: make([]fileRef, len(sh.Files))}
+	for i, f := range sh.Files {
+		v.Files[i] = refFile(f)
+	}
 	if v.EndedAt == nil && v.State == domain.StateEnded { // past its end, not swept yet
 		v.EndedAt = &v.ExpiresAt
 	}
@@ -54,7 +61,8 @@ func viewShare(sh domain.Share, url string, now time.Time) shareView {
 func (a *API) mountShares(mux *http.ServeMux, sh *shares.Service) {
 	mux.HandleFunc("POST /api/v1/shares", func(w http.ResponseWriter, r *http.Request) {
 		var n shares.New
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&n); err != nil {
+		// Room for 10 000 file ids.
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512<<10)).Decode(&n); err != nil {
 			a.fail(w, fmt.Errorf("%w: %w", domain.ErrInvalid, err))
 			return
 		}

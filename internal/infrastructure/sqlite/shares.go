@@ -32,7 +32,17 @@ type shareRow struct {
 	FailedAttempts  int    `bun:",notnull"`
 	LockedAt        *time.Time
 	CreatedAt       time.Time
-	File            *fileRow `bun:"rel:belongs-to,join:file_id=id"`
+	File            *fileRow       `bun:"rel:belongs-to,join:file_id=id"`
+	Items           []shareFileRow `bun:"rel:has-many,join:id=share_id"`
+}
+
+type shareFileRow struct {
+	bun.BaseModel `bun:"table:share_files,alias:sf"`
+
+	ShareID  string   `bun:"share_id,pk"`
+	Position int      `bun:"position,pk"`
+	FileID   string   `bun:"file_id"`
+	File     *fileRow `bun:"rel:belongs-to,join:file_id=id"`
 }
 
 func (r shareRow) domain() domain.Share {
@@ -41,6 +51,11 @@ func (r shareRow) domain() domain.Share {
 		EndReason: domain.EndReason(r.EndReason), FailedAttempts: r.FailedAttempts, LockedAt: r.LockedAt, CreatedAt: r.CreatedAt}
 	if r.File != nil {
 		s.File = r.File.domain()
+	}
+	for _, it := range r.Items {
+		if it.File != nil {
+			s.Files = append(s.Files, it.File.domain())
+		}
 	}
 	return s
 }
@@ -84,19 +99,36 @@ func (s *Store) AddEvent(ctx context.Context, e domain.Event) error {
 func (s *Store) AddShare(ctx context.Context, sh domain.Share) error {
 	row := shareRow{ID: sh.ID, FileID: sh.FileID, CreatedBy: sh.CreatedBy, DisplayName: sh.DisplayName, PasswordHash: sh.PasswordHash, Password: sh.Password,
 		MaxDownloads: sh.MaxDownloads, ExpiresAt: stamp(sh.ExpiresAt), DeleteFileOnEnd: sh.DeleteFileOnEnd, CreatedAt: stamp(sh.CreatedAt)}
-	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
-	return mapErr(err)
+	items := []shareFileRow{{ShareID: sh.ID, FileID: sh.FileID}}
+	if len(sh.Files) > 0 {
+		items = make([]shareFileRow, len(sh.Files))
+		for i, f := range sh.Files {
+			items[i] = shareFileRow{ShareID: sh.ID, Position: i, FileID: f.ID}
+		}
+	}
+	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
+			return err
+		}
+		_, err := tx.NewInsert().Model(&items).Exec(ctx)
+		return err
+	}))
+}
+
+// withFiles loads a share's files with it, in order.
+func withFiles(q *bun.SelectQuery) *bun.SelectQuery {
+	return q.Relation("File").Relation("Items", func(q *bun.SelectQuery) *bun.SelectQuery { return q.Order("sf.position") }).Relation("Items.File")
 }
 
 func (s *Store) GetShare(ctx context.Context, id string) (domain.Share, error) {
 	var r shareRow
-	err := s.db.NewSelect().Model(&r).Relation("File").Where("s.id = ?", id).Scan(ctx)
+	err := withFiles(s.db.NewSelect().Model(&r)).Where("s.id = ?", id).Scan(ctx)
 	return r.domain(), mapErr(err)
 }
 
 func (s *Store) ListShares(ctx context.Context) ([]domain.Share, error) {
 	var rows []shareRow
-	err := s.db.NewSelect().Model(&rows).Relation("File").Order("s.created_at DESC", "s.id DESC").Scan(ctx)
+	err := withFiles(s.db.NewSelect().Model(&rows)).Order("s.created_at DESC", "s.id DESC").Scan(ctx)
 	out := make([]domain.Share, len(rows))
 	for i, r := range rows {
 		out[i] = r.domain()
@@ -171,12 +203,15 @@ func (s *Store) FailPassword(ctx context.Context, id, ip string, at time.Time) (
 // on is the SQL for a share still on: not ended, not past its end date.
 const on = "ended_at IS NULL AND expires_at > ?"
 
+// sharesOf is the SQL selecting the shares of the file f, as o.
+const sharesOf = "shares AS o JOIN share_files AS x ON x.share_id = o.id WHERE x.file_id = f.id"
+
 func (s *Store) FilesToDelete(ctx context.Context, now time.Time) ([]domain.File, error) {
 	var rows []fileRow
 	err := s.db.NewSelect().Model(&rows).Where("f.deleted_at IS NULL").
-		Where("NOT EXISTS (SELECT 1 FROM shares WHERE file_id = f.id AND "+on+")", stamp(now)).
-		Where("NOT EXISTS (SELECT 1 FROM download_sessions AS d JOIN shares AS o ON o.id = d.share_id WHERE o.file_id = f.id AND d.expires_at > ?)", stamp(now)).
-		Where("(SELECT delete_file_on_end FROM shares WHERE file_id = f.id ORDER BY COALESCE(ended_at, expires_at) DESC, id DESC LIMIT 1) = 1").
+		Where("NOT EXISTS (SELECT 1 FROM "+sharesOf+" AND o."+on+")", stamp(now)).
+		Where("NOT EXISTS (SELECT 1 FROM "+sharesOf+" AND EXISTS (SELECT 1 FROM download_sessions AS d WHERE d.share_id = o.id AND d.expires_at > ?))", stamp(now)).
+		Where("(SELECT o.delete_file_on_end FROM " + sharesOf + " ORDER BY COALESCE(o.ended_at, o.expires_at) DESC, o.id DESC LIMIT 1) = 1").
 		Scan(ctx)
 	out := make([]domain.File, len(rows))
 	for i, r := range rows {
@@ -187,7 +222,8 @@ func (s *Store) FilesToDelete(ctx context.Context, now time.Time) ([]domain.File
 
 func (s *Store) ActiveShares(ctx context.Context, now, since time.Time) (int, error) {
 	n, err := s.db.NewSelect().Model((*shareRow)(nil)).
-		Where("(s."+on+" AND s.locked_at IS NULL AND (SELECT missing_at FROM files WHERE id = s.file_id) IS NULL)"+
+		Where("(s."+on+" AND s.locked_at IS NULL AND NOT EXISTS (SELECT 1 FROM share_files AS x JOIN files AS f ON f.id = x.file_id"+
+			" WHERE x.share_id = s.id AND f.missing_at IS NOT NULL))"+
 			" OR EXISTS (SELECT 1 FROM download_sessions WHERE share_id = s.id AND last_used_at > ?)", stamp(now), stamp(since)).
 		Count(ctx)
 	return n, mapErr(err)

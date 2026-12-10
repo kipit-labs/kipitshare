@@ -108,7 +108,11 @@ curl -b jar -OJ -C - https://dl.example.com/d/q9Xc2LmA0vT7hKpR3sWbYe/file
 ```
 
 No password: `curl -c jar -X POST …/unlock`. Run the second line again to resume; a share counts one download however
-many times it resumes.
+many times it resumes. A share of several files gives them all as one `.tar` from `/file`, resumable the same way
+(`tar -xf name.tar`), or one at a time from `/files/0`, `/files/1`…
+
+To share a whole folder, copy it into the library (each file as `.part`, renamed when done, or the folder under a
+dotted name, renamed when done), then pick the folder in New share, or `--json '{"folder":"Holidays",…}'` below.
 
 ## API
 
@@ -122,6 +126,7 @@ id=$(curl -sf -H "Authorization: Bearer $TOKEN" -X POST -T film.mp4 \
   "https://share.internal/api/v1/files?name=film.mp4" | jq -r .id)
 curl -sf -H "Authorization: Bearer $TOKEN" --json "{\"fileId\":\"$id\",\"password\":\"maple-river-tunnel-quiet\",\"maxDownloads\":3,\"expiresIn\":604800}" \
   https://share.internal/api/v1/shares | jq -r .url
+# Several files: "fileIds":["…","…"], or a folder of the library as it is now: "folder":"Holidays".
 ```
 
 `GET /api/v1/status` gives `{activeShares, files, bytes, lockedShares, free, version}`. `activeShares` counts the shares not

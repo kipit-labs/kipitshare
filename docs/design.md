@@ -69,7 +69,8 @@ phone-first card that stays a card on a desktop.
 
 ### Library
 - A file is one regular file under `/data/library/`, uploaded or dropped; subfolders show as paths. A share points at
-  one file; one file can have several shares (one per friend).
+  one file or several (picked one by one, or every file of a folder of the library when it is made: the list is
+  fixed then, at most 10 000); one file can have several shares (one per friend).
 - **Upload, browser and resumable clients:** tus 1.0 (see HTTP API). Bytes go to `/data/.incoming/{upload id}` and
   the file is renamed into the library only once its last byte is written and synced, so a broken upload never shows
   up as a file. Each `PATCH` carries at most `KIPITSHARE_CHUNK_MAX` (50 MiB by default, under Cloudflare's 100 MB
@@ -108,8 +109,13 @@ phone-first card that stays a card on a desktop.
   files beside it on the volume, so sealing it would protect little. It is wiped when the share ends.
 - **max downloads:** a number from 1, or unlimited (NULL).
 - **ends:** `expiresAt` (a date) or `expiresIn` (seconds); the UI offers 1, 7 and 30 days; at most a year.
-- **display name:** optional, the file's name by default.
+- **display name:** optional, the file's name by default; for several files, the folder's name (the one picked, else
+  the one they share, else the first file's name without its extension), written into the share.
 - **delete file when it ends:** default yes for uploads, no for drops (the API's default too).
+- **Several files:** `fileIds` (in the order given) or `folder` (its files now, by path) in place of `fileId`; a
+  `fileIds` that repeats a file or names one missing is `invalid_share` (`fileIds`), a folder with no file
+  `invalid_share` (`folder`). Deleting any of them ends the share (`file_deleted`), any of them missing makes it
+  missing; "delete file" deletes all of them, each once no other share keeps it.
 - **States:** active; ended (download limit reached, expired, revoked, or its file deleted); file missing. Locked is
   an active share that refuses everyone (see Rules of the domain).
 
@@ -121,8 +127,14 @@ phone-first card that stays a card on a desktop.
   from size and mtime, Last-Modified, `Content-Disposition: attachment` with the file name (RFC 6266, `filename*`
   in UTF-8), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. On a plain listener the kernel
   sends the bytes (sendfile); with built-in TLS they go through a 32 KB buffer. Never a copy into memory.
-- **Counting:** one download per session, counted when a response that ends at the file's last byte has been fully
-  written. Resumes and download managers opening several ranges count once. The limit reached ends the share: no new
+- **Several files** download one by one (`/files/{n}`) or together from `/file` as one tar: `{name}/` then each file's
+  path below the folder they share, its header, its bytes and zeros to a 512-byte block, then two zero blocks. The
+  headers come from the names, sizes and mtimes (whole seconds) the share holds, so every request gives the same
+  bytes: the size is known up front and Range and If-Range resume it like a file. It goes out through a 32 KB copy,
+  not sendfile, and needs no reading ahead: no CRC, no compression (what people share this way is mostly
+  compressed already). tar opens on macOS, Linux and Windows 10+; a phone takes the files one by one.
+- **Counting:** one download per session, counted when a response that ends at the last byte of the file (or of the
+  archive) has been fully written: for several files, the first file or archive sent whole. Resumes and download managers opening several ranges count once. The limit reached ends the share: no new
   session unlocks, and sessions already open may finish and resume.
 - **Without a browser:** the README gives the curl recipe (`curl -c jar --json '{"password":"…"}' …/unlock`, then
   `curl -b jar -OJ -C - …/file`). A request to `/file` without a live session is sent to `/d/{id}` (303), whatever
@@ -139,7 +151,7 @@ phone-first card that stays a card on a desktop.
   active).
 
 ### Later, not in v1
-End-to-end encryption, S3 storage, playing in the browser, virus scanning, a folder as a zip, unlocking a locked
+End-to-end encryption, S3 storage, playing in the browser, virus scanning, a zip of a share's files, unlocking a locked
 share (make a new one), telling the owner when a download finishes (push or mail), a folder target for uploads,
 checksums shown on the page.
 
@@ -239,6 +251,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
 | `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
+| `share_files` | share_id, file_id, position | every file of a share, in the recipient's order; `shares.file_id` stays, the first of them |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
 | `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`); written by the store in the transaction of the change it records |
 | `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user; one scope in v1, so no scope column yet |
@@ -256,9 +269,10 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | Method | Path | Does |
 |---|---|---|
 | GET | `/d/{id}` | the download page; `404` with the same page when the share isn't active (a share ended by its limit is still found for a live session of it) |
-| GET | `/d/{id}/info` | `{name, size, downloadsLeft, expiresAt, password, unlocked}`; `404 not_found` for unknown, ended, locked or missing |
+| GET | `/d/{id}/info` | `{name, size, count, files?, downloadsLeft, expiresAt, password, unlocked}`: `size` all the files together, `count` how many, `files` (`[{name, size}]`, paths below the folder they share) once unlocked, for a share of several; `404 not_found` for unknown, ended, locked or missing |
 | POST | `/d/{id}/unlock` | `{password}` (no body for no password); `204`, and the session cookie `kipitshare_download` (`Path=/d/{id}`, HttpOnly, Secure when `KIPITSHARE_PUBLIC_URL` is https, SameSite=Strict, `Max-Age` 48 h; the server ends it 6 h after its last request); a live cookie of the share gets its own session back; `401 wrong_password`, `429 rate_limited` with `retry_after` (and `Retry-After`), `503 busy`, `404 not_found` |
-| GET HEAD | `/d/{id}/file` | the file to a live session (Range, If-Range, ETag `"{size hex}-{mtime ns hex}"`, `Content-Type: application/octet-stream`, `Content-Disposition` with the file's name); `303` to `/d/{id}` otherwise; `404 not_found` when the share stopped; `503 busy` |
+| GET HEAD | `/d/{id}/files/{n}` | file `n` (0 first) of the share, as `/file` serves one; `404 not_found` past its last |
+| GET HEAD | `/d/{id}/file` | for a share of several files, their tar (see Shares); else the file to a live session (Range, If-Range, ETag `"{size hex}-{mtime ns hex}"`, `Content-Type: application/octet-stream`, `Content-Disposition` with the file's name); `303` to `/d/{id}` otherwise; `404 not_found` when the share stopped; `503 busy` |
 | GET | `/d/assets/*` | the download bundle |
 | GET | `/healthz` | `200` once the database is open |
 
@@ -275,8 +289,8 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | PATCH | `/api/v1/uploads/{id}` | `Content-Type: application/offset+octet-stream`, `Upload-Offset`; a body of at most `KIPITSHARE_CHUNK_MAX` (`413 chunk_too_large`); `409 offset_mismatch`, or `409 upload_busy` while another PATCH on it runs; `204` with the new offset; the last one also answers `Kipitshare-File: {id}` |
 | DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
 | GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
-| POST | `/api/v1/shares` | `{fileId, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
-| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}}`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
+| POST | `/api/v1/shares` | `{fileId \| fileIds \| folder, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
+| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}, files [same as file]}`: `file` the first of `files`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
 | GET | `/api/v1/shares/{id}/password` | `{password}` (`""` for a share without one) to the share's creator or an admin, `Cache-Control: no-store`, logged as `password_viewed`; `403 not_your_share` for another member, `409 password_not_kept` once ended or for a share made before passwords were kept, `404 not_found` |
 | DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
 | GET | `/api/v1/status` | `{activeShares, shares, files, bytes, lockedShares, free, version}`: `version` the running build (shown under the sidebar's storage bar); `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |

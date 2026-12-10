@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,11 +24,13 @@ const (
 	maxPassword = 256
 	// keepEvents is how long the activity log keeps an event.
 	keepEvents = 90 * 24 * time.Hour
+	// maxFiles is the most files a share holds: every request of a recipient loads them all.
+	maxFiles = 10000
 )
 
 var (
-	ErrInvalidShare = domain.Coded(domain.ErrInvalid, "invalid_share", "a share needs a file of the library, an end "+
-		"within a year, at least one download, a password of at most 256 bytes and a display name of at most 255")
+	ErrInvalidShare = domain.Coded(domain.ErrInvalid, "invalid_share", "a share needs one to 10000 files of the library "+
+		"(a file, files or a folder), an end within a year, at least one download, a password of at most 256 bytes and a display name of at most 255")
 	ErrWrongPassword   = domain.Coded(domain.ErrUnauthorized, "wrong_password", "wrong password")
 	ErrRateLimited     = domain.Coded(domain.ErrLimited, "rate_limited", "too many wrong passwords: try again in a minute")
 	ErrBusy            = domain.Coded(domain.ErrUnavailable, "busy", "too many requests at once: try again shortly")
@@ -66,9 +70,11 @@ func NewService(repo domain.ShareRepository, users domain.UserRepository, lib *l
 // URL is share id's link.
 func (s *Service) URL(id string) string { return s.publicURL + "/d/" + id }
 
-// New is what a new share asks for.
+// New is what a new share asks for: one of FileID, FileIDs and Folder.
 type New struct {
 	FileID          string     `json:"fileId"`
+	FileIDs         []string   `json:"fileIds"`      // several files, in the order the recipient sees them
+	Folder          string     `json:"folder"`       // every file under this folder of the library now, by path
 	Password        string     `json:"password"`     // "" for none
 	MaxDownloads    *int       `json:"maxDownloads"` // nil for unlimited
 	ExpiresAt       *time.Time `json:"expiresAt"`
@@ -92,15 +98,16 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 		strings.ContainsFunc(n.DisplayName, func(r rune) bool { return r < 0x20 || r == 0x7f }):
 		return domain.Share{}, invalid("displayName")
 	}
-	f, err := s.lib.Get(ctx, n.FileID)
-	switch {
-	case domain.IsKind(err, domain.ErrNotFound) || err == nil && f.MissingAt != nil:
-		return domain.Share{}, invalid("fileId")
-	case err != nil:
+	files, err := s.files(ctx, n)
+	if err != nil {
 		return domain.Share{}, err
 	}
+	f := files[0]
 	sh := domain.Share{ID: ids.Secret(16), FileID: f.ID, CreatedBy: owner, DisplayName: strings.TrimSpace(n.DisplayName), Password: n.Password,
-		MaxDownloads: n.MaxDownloads, ExpiresAt: end, DeleteFileOnEnd: f.Origin == domain.OriginUpload, CreatedAt: now, File: f}
+		MaxDownloads: n.MaxDownloads, ExpiresAt: end, DeleteFileOnEnd: f.Origin == domain.OriginUpload, CreatedAt: now, File: f, Files: files}
+	if sh.DisplayName == "" && len(files) > 1 {
+		sh.DisplayName = defaultName(n.Folder, files)
+	}
 	if n.DeleteFileOnEnd != nil {
 		sh.DeleteFileOnEnd = *n.DeleteFileOnEnd
 	}
@@ -113,6 +120,70 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 		}
 	}
 	return sh, s.repo.AddShare(ctx, sh)
+}
+
+// files are the files n asks for, there on the volume: the field that names them is invalid otherwise.
+func (s *Service) files(ctx context.Context, n New) ([]domain.File, error) {
+	switch {
+	case n.FileID != "" && n.FileIDs == nil && n.Folder == "":
+		n.FileIDs = []string{n.FileID}
+	case n.FileID == "" && len(n.FileIDs) > 0 && n.Folder == "":
+	case n.FileID == "" && n.FileIDs == nil && n.Folder != "":
+		return s.folder(ctx, n.Folder)
+	default:
+		return nil, invalid("fileId")
+	}
+	field := "fileIds"
+	if n.FileID != "" {
+		field = "fileId"
+	}
+	if len(n.FileIDs) > maxFiles {
+		return nil, invalid(field)
+	}
+	files, seen := make([]domain.File, len(n.FileIDs)), make(map[string]bool, len(n.FileIDs))
+	for i, id := range n.FileIDs {
+		f, err := s.lib.Get(ctx, id)
+		switch {
+		case domain.IsKind(err, domain.ErrNotFound) || err == nil && (f.MissingAt != nil || seen[id]):
+			return nil, invalid(field)
+		case err != nil:
+			return nil, err
+		}
+		files[i], seen[id] = f, true
+	}
+	return files, nil
+}
+
+// folder is every file of the library under dir now, missing ones left out, by path.
+func (s *Service) folder(ctx context.Context, dir string) ([]domain.File, error) {
+	dir = strings.Trim(dir, "/")
+	list, err := s.lib.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var files []domain.File
+	for _, f := range list {
+		if strings.HasPrefix(f.Path, dir+"/") && f.MissingAt == nil {
+			files = append(files, f)
+		}
+	}
+	if len(files) == 0 || len(files) > maxFiles {
+		return nil, invalid("folder")
+	}
+	slices.SortFunc(files, func(a, b domain.File) int { return strings.Compare(a.Path, b.Path) })
+	return files, nil
+}
+
+// defaultName names a share of several files: its folder, else the folder they share, else the first file's name.
+func defaultName(folder string, files []domain.File) string {
+	if folder != "" {
+		return path.Base(strings.Trim(folder, "/"))
+	}
+	if dir := common(files); dir != "" {
+		return path.Base(dir)
+	}
+	name := path.Base(files[0].Path)
+	return strings.TrimSuffix(name, path.Ext(name))
 }
 
 // Password is share id's password, for its creator or an admin (viewer): "" for a share without one. The activity

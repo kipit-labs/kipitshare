@@ -269,7 +269,7 @@ func TestFileLimits(t *testing.T) {
 	tok := rc.unlock(sh.ID, "pw").Result().Cookies()[0].Value
 	var held []*shares.Download
 	for range 16 {
-		d, err := w.sh.Open(ctx, sh.ID, tok)
+		d, err := w.sh.Open(ctx, sh.ID, shares.All, tok)
 		if err != nil {
 			t.Fatal(err)
 		}

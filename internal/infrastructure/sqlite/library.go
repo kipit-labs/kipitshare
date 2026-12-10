@@ -49,7 +49,7 @@ func (s *Store) ListFiles(ctx context.Context) ([]domain.File, error) {
 	var rows []fileRow
 	// shortcut: an expired share counts until the sweeper ends it, a minute at most; pass now when that matters.
 	err := s.db.NewSelect().Model(&rows).ColumnExpr("f.*").
-		ColumnExpr("(SELECT count(*) FROM shares AS s WHERE s.file_id = f.id AND s.ended_at IS NULL) AS shares").
+		ColumnExpr("(SELECT count(*) FROM "+sharesOf+" AND o.ended_at IS NULL) AS shares").
 		Where("deleted_at IS NULL").Order("created_at DESC", "id DESC").Scan(ctx)
 	out := make([]domain.File, len(rows))
 	for i, r := range rows {
@@ -98,7 +98,7 @@ func (s *Store) DeleteFile(ctx context.Context, id string, at time.Time) error {
 		}
 		var ended []string
 		if err := tx.NewUpdate().Model((*shareRow)(nil)).Set("ended_at = ?, end_reason = ?", stamp(at), domain.EndFileDeleted).
-			Where("file_id = ? AND ended_at IS NULL", id).Returning("id").Scan(ctx, &ended); err != nil {
+			Where("id IN (SELECT share_id FROM share_files WHERE file_id = ?) AND ended_at IS NULL", id).Returning("id").Scan(ctx, &ended); err != nil {
 			return mapErr(err)
 		}
 		for _, sid := range ended {

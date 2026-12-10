@@ -59,3 +59,39 @@ func TestMigrateSnapshotsAndRefusesNewer(t *testing.T) {
 		t.Fatalf("an older binary on a newer database: %v", err)
 	}
 }
+
+// A share made before shares had several files keeps its one file.
+func TestShareFilesBackfill(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "k.db")
+	before := fstest.MapFS{}
+	entries, _ := fs.ReadDir(migrations, "migrations")
+	for _, e := range entries {
+		if e.Name() < "00006" {
+			b, _ := fs.ReadFile(migrations, "migrations/"+e.Name())
+			before[e.Name()] = &fstest.MapFile{Data: b}
+		}
+	}
+	db, err := openDB(ctx, path, before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"INSERT INTO files (id, path, size, mtime, origin, created_at) VALUES ('F', 'a.mp4', 3, '2026-12-05', 'drop', '2026-12-05')",
+		"INSERT INTO shares (id, file_id, expires_at, delete_file_on_end, created_at) VALUES ('old', 'F', '2027-01-01', 0, '2026-12-05')",
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	sh, err := s.GetShare(ctx, "old")
+	if err != nil || len(sh.Files) != 1 || sh.Files[0].Path != "a.mp4" {
+		t.Fatalf("backfilled share: %+v, %v", sh.Files, err)
+	}
+}
