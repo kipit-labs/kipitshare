@@ -35,6 +35,9 @@ phone-first card that stays a card on a desktop.
   stopped". Errors: wrong password (on the field, attempts left never shown), too many tries (wait a minute), and one
   page for everything else: "This link doesn't work. It may have ended." (unknown, ended, locked and missing all
   look the same). A language switch (English, Français) in the footer; the first choice follows `navigator.language`.
+  A share of several files says "Someone shared 3 files with you", adds a Files row and its button is Open; unlocked,
+  it shows "Download all" (the tar, with a line saying it is one .tar to open on a computer) and the list of files,
+  each a link of its own: on a phone, the files one by one.
   On a desktop the card is centred, `max-w-md`; there is nothing to fill a wider screen with.
 - **Admin, desktop (≥ 1024 px)** — kipitidy's sidebar (Library, Shares, Activity, API tokens, then the accounts
   pages: account, members, invites) and the page beside it, in tables using the width. The header shows the status:
@@ -50,8 +53,9 @@ phone-first card that stays a card on a desktop.
   page knows a file again by name, size and last-modified time (kept in `localStorage` with its upload's URL), else
   by name and size against `GET /api/v1/uploads`.
   Deleting a file with active shares says how many end with it.
-- **New share** (dialog, from a file's Share action or from Shares) — the file (preselected, else a searchable
-  list), display name (the file name as placeholder), password (a switch, on by default; a Generate button: 4 words
+- **New share** (dialog, from a file's Share action or from Shares) — the file (preselected), else Files (a list to
+  tick, with a filter) or A folder (each folder of the library with its file count), and how many files and bytes
+  that makes, display name (the file name as placeholder), password (a switch, on by default; a Generate button: 4 words
   from a short list, or 12 characters from an alphabet without look-alikes), max downloads (1, 3, 10, Unlimited,
   or a number), ends in (1 day, 7 days, 30 days; 7 by default), "Delete the file when the share ends" (on for an
   upload, off for a drop). Created, the dialog shows the link and the password, each with a copy button, and "Copy

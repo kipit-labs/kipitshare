@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
 import { CopyField } from "@kipit-labs/kipitidy/copy-button";
+import { formatBytes } from "@kipit-labs/kipitidy/file-picker";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Label } from "@kipit-labs/kipitidy/label";
 import { Loading } from "@kipit-labs/kipitidy/loading";
@@ -26,13 +27,14 @@ import { errorMessage } from "@/lib/errors";
 
 import { day, message } from "./message";
 import { generatePassword, type PasswordKind } from "./password";
+import { defaultName, folders, inFolder } from "./pick";
 
 const DAY = 86_400;
 const LIMITS = ["1", "3", "10", "unlimited", "other"] as const;
 const ENDS = [1, 7, 30] as const;
 
 /** The New share dialog, opened by trigger: the form, then the link and the password, shown this once. file is the
- * file to share, else the dialog asks for one. */
+ * file to share, else the dialog asks for files, or a folder of the library. */
 export function NewShareDialog({ file, trigger }: { file?: LibraryFile; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<{ share: Share; password: string }>();
@@ -64,13 +66,24 @@ export function NewShareDialog({ file, trigger }: { file?: LibraryFile; trigger:
 }
 
 function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Share, password: string) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const id = useId();
   const files = useQuery({ queryKey: ["files"], queryFn: api.files, enabled: !file });
   const choices = (files.data ?? []).filter((f) => !f.missingAt);
-  const [fileId, setFileId] = useState(file?.id ?? "");
-  const chosen = file ?? choices.find((f) => f.id === fileId);
+  const [mode, setMode] = useState<"files" | "folder">("files");
+  const [ids, setIds] = useState<string[]>([]);
+  const [folder, setFolder] = useState("");
+  const [filter, setFilter] = useState("");
+  const byFolder = mode === "folder" && !file;
+  const picked = file
+    ? [file]
+    : byFolder
+      ? folder
+        ? inFolder(choices, folder)
+        : []
+      : ids.flatMap((i) => choices.filter((f) => f.id === i));
+  const chosen = picked[0];
   const [name, setName] = useState("");
   const [locked, setLocked] = useState(true);
   const [kind, setKind] = useState<PasswordKind>("words");
@@ -85,7 +98,7 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
   const create = useMutation({
     mutationFn: () =>
       api.createShare({
-        fileId: chosen!.id,
+        ...(byFolder ? { folder } : picked.length === 1 ? { fileId: chosen!.id } : { fileIds: picked.map((f) => f.id) }),
         displayName: name.trim() || undefined,
         password: locked ? password : undefined,
         maxDownloads: max,
@@ -100,7 +113,9 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
       onCreated(share, locked ? password : "");
     },
   });
-  const fileName = chosen?.path.split("/").pop() ?? "";
+  const fileName = defaultName(picked, byFolder ? folder : undefined);
+  const shown = choices.filter((f) => f.path.toLowerCase().includes(filter.trim().toLowerCase()));
+  const total = picked.reduce((n, f) => n + f.size, 0);
   const valid = !!chosen && (!locked || password !== "") && (max === undefined || (Number.isInteger(max) && max >= 1));
 
   return (
@@ -119,12 +134,41 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
             <p className="truncate text-sm">{file.path}</p>
           </>
         ) : (
-          <FloatingSelect
-            label={t("shares.file")}
-            value={fileId}
-            onValueChange={setFileId}
-            options={choices.map((f) => ({ value: f.id, label: f.path }))}
-          />
+          <>
+            <Segmented aria-label={t("shares.what")} value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
+              <SegmentedItem value="files">{t("shares.pickFiles")}</SegmentedItem>
+              <SegmentedItem value="folder">{t("shares.pickFolder")}</SegmentedItem>
+            </Segmented>
+            {byFolder ? (
+              <FloatingSelect
+                label={t("shares.folder")}
+                description={t("shares.folderHint")}
+                value={folder}
+                onValueChange={setFolder}
+                options={folders(choices).map((d) => ({ value: d, label: `${d} · ${t("shares.nFiles", { count: inFolder(choices, d).length })}` }))}
+              />
+            ) : (
+              <>
+                <FloatingInput size="sm" type="search" label={t("shares.filterFiles")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+                <div role="group" aria-label={t("shares.files")} className="max-h-56 space-y-2 overflow-y-auto rounded-lg border p-3">
+                  {shown.map((f) => (
+                    <CheckboxField
+                      key={f.id}
+                      label={<span className="break-all">{f.path}</span>}
+                      checked={ids.includes(f.id)}
+                      onCheckedChange={(on) => setIds((l) => (on ? [...l, f.id] : l.filter((i) => i !== f.id)))}
+                    />
+                  ))}
+                  {shown.length === 0 && <p className="text-sm text-muted-foreground">{t("shares.noFiles")}</p>}
+                </div>
+              </>
+            )}
+            {picked.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {t("shares.picked", { count: picked.length, size: formatBytes(total, i18n.language) })}
+              </p>
+            )}
+          </>
         )}
       </div>
 

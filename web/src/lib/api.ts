@@ -63,7 +63,7 @@ export type LibraryFile = {
 export type ShareState = "active" | "ended" | "missing" | "locked";
 export type EndReason = "limit" | "expired" | "revoked" | "file_deleted";
 
-/** A share: a link to one file. name is what the recipient sees, the display name or the file's. */
+/** A share: a link to one file or several. name is what the recipient sees, the display name or the file's. */
 export type Share = {
   id: string;
   url: string;
@@ -81,12 +81,19 @@ export type Share = {
   createdAt: string;
   /** The user who made it; absent once deleted. */
   createdBy?: string;
-  file: { id: string; path: string; size: number; origin: "upload" | "drop"; missingAt?: string };
+  /** The first of files. */
+  file: SharedFile;
+  files: SharedFile[];
 };
+
+export type SharedFile = { id: string; path: string; size: number; origin: "upload" | "drop"; missingAt?: string };
 
 /** What a new share asks for; expiresIn in seconds. */
 export type NewShare = {
-  fileId: string;
+  /** One of fileId, fileIds and folder (every file under it now). */
+  fileId?: string;
+  fileIds?: string[];
+  folder?: string;
   password?: string;
   maxDownloads?: number;
   expiresIn: number;
