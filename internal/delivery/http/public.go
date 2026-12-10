@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"mime"
 	"net/http"
 	"net/netip"
 	"net/url"
-	"path"
+	"strconv"
 	"strings"
 
 	"github.com/kipit-labs/kipitshare/internal/domain"
@@ -40,7 +41,8 @@ func (p *Public) Mount(mux *http.ServeMux, page http.Handler) {
 		p.reply(w, info, err)
 	})
 	mux.HandleFunc("POST /d/{id}/unlock", p.unlock)
-	mux.HandleFunc("GET /d/{id}/file", p.file) // HEAD too
+	mux.HandleFunc("GET /d/{id}/file", p.file)      // HEAD too
+	mux.HandleFunc("GET /d/{id}/files/{n}", p.file) // one file of a share of several
 	mux.Handle("/d/", page)
 }
 
@@ -110,8 +112,14 @@ func (p *Public) unlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Public) file(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	d, err := p.sh.Open(r.Context(), id, token(r))
+	id, n := r.PathValue("id"), shares.All
+	if v := r.PathValue("n"); v != "" {
+		var err error
+		if n, err = strconv.Atoi(v); err != nil || n < 0 {
+			n = math.MaxInt // no such file: the share's 404, once its session is checked
+		}
+	}
+	d, err := p.sh.Open(r.Context(), id, n, token(r))
 	switch {
 	case errors.Is(err, shares.ErrNoSession):
 		http.Redirect(w, r, "/d/"+url.PathEscape(id), http.StatusSeeOther)
@@ -123,16 +131,16 @@ func (p *Public) file(w http.ResponseWriter, r *http.Request) {
 	defer d.Close()
 	h := w.Header()
 	h.Set("Content-Type", "application/octet-stream") // no sniffing: ServeContent would read the file's start
-	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(d.Share.File.Path)})
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": d.Name})
 	if disposition == "" {
 		disposition = "attachment"
 	}
 	h.Set("Content-Disposition", disposition)
 	h.Set("Cache-Control", "private, no-store")
-	h.Set("ETag", fmt.Sprintf(`"%x-%x"`, d.Stat.Size(), d.Stat.ModTime().UnixNano()))
+	h.Set("ETag", fmt.Sprintf(`"%x-%x"`, d.Size, d.ModTime.UnixNano()))
 	c := &counter{ResponseWriter: w}
-	http.ServeContent(c, r, "", d.Stat.ModTime(), d.Content)
-	if r.Method == http.MethodGet && c.complete(d.Stat.Size()) {
+	http.ServeContent(c, r, "", d.ModTime, d.Content)
+	if r.Method == http.MethodGet && c.complete(d.Size) {
 		if _, err := p.sh.Count(context.WithoutCancel(r.Context()), d.Session.ID, clientIP(r)); err != nil {
 			p.log.Error("counting a download", "share", id, "err", err)
 		}

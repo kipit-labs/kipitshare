@@ -5,8 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io/fs"
+	"io"
 	"math"
+	"path"
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
@@ -69,7 +70,9 @@ func (s *Service) Found(ctx context.Context, id, token string) bool {
 // Info is what the download page shows.
 type Info struct {
 	Name          string    `json:"name"`
-	Size          int64     `json:"size"`
+	Size          int64     `json:"size"`            // all its files together
+	Count         int       `json:"count"`           // how many files
+	Files         []Entry   `json:"files,omitempty"` // each file, once unlocked, for a share of several
 	DownloadsLeft *int      `json:"downloadsLeft"`
 	ExpiresAt     time.Time `json:"expiresAt"`
 	Password      bool      `json:"password"`
@@ -81,8 +84,20 @@ func (s *Service) Info(ctx context.Context, id, token string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	return Info{Name: sh.Name(), Size: sh.File.Size, DownloadsLeft: sh.DownloadsLeft(), ExpiresAt: sh.ExpiresAt,
-		Password: sh.PasswordHash != "", Unlocked: ds != nil}, nil
+	info := Info{Name: sh.Name(), Size: sh.Size(), Count: len(sh.Files), DownloadsLeft: sh.DownloadsLeft(), ExpiresAt: sh.ExpiresAt,
+		Password: sh.PasswordHash != "", Unlocked: ds != nil}
+	if ds != nil && len(sh.Files) > 1 {
+		for i, name := range Entries(sh.Files) {
+			info.Files = append(info.Files, Entry{Name: name, Size: sh.Files[i].Size})
+		}
+	}
+	return info, nil
+}
+
+// Entry is one file of a share as its recipient sees it: its path below the folder the share's files are in.
+type Entry struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
 }
 
 // Unlock opens a download session on share id for ip with password, and returns its token; token's own session when
@@ -128,12 +143,14 @@ func (s *Service) Unlock(ctx context.Context, id, password, token, ip string) (s
 		IP: ip, CreatedAt: now, ExpiresAt: now.Add(idle), LastUsedAt: now})
 }
 
-// Download is a share's file opened for a session; Close it once sent.
+// Download is a share's file, or the archive of its files, opened for a session; Close it once sent.
 type Download struct {
 	Share   domain.Share
 	Session domain.DownloadSession
-	Content domain.Content
-	Stat    fs.FileInfo
+	Name    string // the file's name, or the archive's
+	Size    int64
+	ModTime time.Time
+	Content io.ReadSeekCloser // the library file itself when one: a response sends it by sendfile
 	release func()
 }
 
@@ -142,9 +159,13 @@ func (d *Download) Close() error {
 	return d.Content.Close()
 }
 
-// Open opens share id's file for the session holding token: ErrNoSession without a live one, whatever the share,
-// ErrNotFound when the share stopped, ErrBusy past the requests a session or the server serves at once.
-func (s *Service) Open(ctx context.Context, id, token string) (*Download, error) {
+// All is what Open gives for a share as a whole: its file, or the archive of its files.
+const All = -1
+
+// Open opens share id's file n (0 first), or All, for the session holding token: ErrNoSession without a live one,
+// whatever the share, ErrNotFound when the share stopped or has no file n, ErrBusy past the requests a session or the
+// server serves at once.
+func (s *Service) Open(ctx context.Context, id string, n int, token string) (*Download, error) {
 	sh, ds, err := s.access(ctx, id, token)
 	switch {
 	case ds == nil:
@@ -168,18 +189,40 @@ func (s *Service) Open(ctx context.Context, id, token string) (*Download, error)
 		release()
 		return nil, err
 	}
-	c, err := s.open.Open(sh.File.Path)
+	d, err := s.content(sh, n)
 	if err != nil {
 		release()
+		return nil, err
+	}
+	d.Share, d.Session, d.release = sh, *ds, release
+	return d, nil
+}
+
+// content opens share's file n, or All.
+func (s *Service) content(sh domain.Share, n int) (*Download, error) {
+	if n == All && len(sh.Files) > 1 {
+		a, err := newArchive(s.open, sh)
+		if err != nil {
+			return nil, err
+		}
+		return &Download{Name: top(sh.Name()) + ".tar", Size: a.size, ModTime: a.ModTime(), Content: a}, nil
+	}
+	if n == All {
+		n = 0
+	}
+	if n < 0 || n >= len(sh.Files) {
+		return nil, domain.ErrNotFound
+	}
+	c, err := s.open.Open(sh.Files[n].Path)
+	if err != nil {
 		return nil, err
 	}
 	st, err := c.Stat()
 	if err != nil {
-		release()
 		_ = c.Close()
 		return nil, err
 	}
-	return &Download{Share: sh, Session: *ds, Content: c, Stat: st, release: release}, nil
+	return &Download{Name: path.Base(sh.Files[n].Path), Size: st.Size(), ModTime: st.ModTime(), Content: c}, nil
 }
 
 // Count counts session id's download, once: its response reached the file's last byte. Whether this call counted it.

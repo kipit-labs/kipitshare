@@ -291,3 +291,59 @@ func TestSharesStoreFailures(t *testing.T) {
 		}
 	}
 }
+
+func TestSeveralFiles(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	a, b, c := addFile(t, s, "A"), addFile(t, s, "B"), addFile(t, s, "C")
+	day := t0.Add(24 * time.Hour)
+	sh := addShare(t, s, domain.Share{ID: "both", FileID: b.ID, Files: []domain.File{b, a}, ExpiresAt: day, DeleteFileOnEnd: true})
+	if len(sh.Files) != 2 || sh.Files[0].ID != "B" || sh.Files[1].ID != "A" || sh.File.ID != "B" || sh.Size() != 20 {
+		t.Fatalf("files in order: %+v", sh.Files)
+	}
+	addShare(t, s, domain.Share{ID: "c", FileID: c.ID, ExpiresAt: day})
+	files, _ := s.ListFiles(ctx)
+	for _, f := range files {
+		if want := map[string]int{"A": 1, "B": 1, "C": 1}[f.ID]; f.Shares != want {
+			t.Errorf("%s counts %d shares, want %d", f.ID, f.Shares, want)
+		}
+	}
+
+	// One of its files gone from the volume: the whole share is missing, and not active for the control panel.
+	if err := s.SetMissing(ctx, "A", &t0); err != nil {
+		t.Fatal(err)
+	}
+	if sh, _ := s.GetShare(ctx, "both"); sh.State(t0) != domain.StateMissing {
+		t.Errorf("a file missing: %s", sh.State(t0))
+	}
+	if n, _ := s.ActiveShares(ctx, t0, t0); n != 1 {
+		t.Errorf("active with a file missing: %d", n)
+	}
+	if err := s.SetMissing(ctx, "A", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// Ended with "delete": every file of it goes, none of another share's.
+	if err := s.EndShare(ctx, "both", domain.EndRevoked, t0); err != nil {
+		t.Fatal(err)
+	}
+	gone, _ := s.FilesToDelete(ctx, t0)
+	var got []string
+	for _, f := range gone {
+		got = append(got, f.ID)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"A", "B"}) {
+		t.Errorf("files to delete: %v", got)
+	}
+
+	// Deleting the second file of a share ends it.
+	d := addFile(t, s, "D")
+	addShare(t, s, domain.Share{ID: "cd", FileID: c.ID, Files: []domain.File{c, d}, ExpiresAt: day})
+	if err := s.DeleteFile(ctx, "D", t0); err != nil {
+		t.Fatal(err)
+	}
+	if sh, _ := s.GetShare(ctx, "cd"); sh.Reason(t0) != domain.EndFileDeleted {
+		t.Errorf("second file deleted: %+v", sh)
+	}
+}

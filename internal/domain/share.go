@@ -31,10 +31,10 @@ const (
 // LockAfter is how many wrong passwords lock a share.
 const LockAfter = 20
 
-// Share is a link to one library file: a password, a number of downloads, an end date. ID is the link.
+// Share is a link to one library file or several: a password, a number of downloads, an end date. ID is the link.
 type Share struct {
 	ID              string
-	FileID          string
+	FileID          string // the first of its files
 	CreatedBy       string
 	DisplayName     string // "" for the file's name
 	PasswordHash    string // "" for no password
@@ -48,7 +48,8 @@ type Share struct {
 	FailedAttempts  int
 	LockedAt        *time.Time
 	CreatedAt       time.Time
-	File            File // the file it shares, deleted or not
+	File            File   // the first file it shares, deleted or not
+	Files           []File // every file it shares, in order, the first included
 }
 
 // State is the share's state at now: an end date passed ends it, though the sweeper hasn't written it yet.
@@ -56,12 +57,37 @@ func (s Share) State(now time.Time) ShareState {
 	switch {
 	case s.EndedAt != nil || !now.Before(s.ExpiresAt):
 		return StateEnded
-	case s.File.MissingAt != nil:
+	case s.missing():
 		return StateMissing
 	case s.LockedAt != nil:
 		return StateLocked
 	}
 	return StateActive
+}
+
+// missing is whether a file of the share is gone from the volume: the share can't be served whole.
+func (s Share) missing() bool {
+	if s.File.MissingAt != nil {
+		return true
+	}
+	for _, f := range s.Files {
+		if f.MissingAt != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// Size is what the share's files weigh together.
+func (s Share) Size() int64 {
+	if len(s.Files) == 0 {
+		return s.File.Size
+	}
+	var n int64
+	for _, f := range s.Files {
+		n += f.Size
+	}
+	return n
 }
 
 // Reason is why the share ended, an end date passed included; "" while it hasn't.
@@ -134,9 +160,9 @@ type Event struct {
 // ShareRepository keeps the shares, their download sessions and the activity log. Each change writes its events.
 type ShareRepository interface {
 	AddShare(ctx context.Context, s Share) error
-	// GetShare is a share with its file.
+	// GetShare is a share with its files.
 	GetShare(ctx context.Context, id string) (Share, error)
-	// ListShares is every share with its file, newest first.
+	// ListShares is every share with its files, newest first.
 	ListShares(ctx context.Context) ([]Share, error)
 	// EndShare ends a share not ended yet for reason; nothing for one already ended.
 	EndShare(ctx context.Context, id string, reason EndReason, at time.Time) error
