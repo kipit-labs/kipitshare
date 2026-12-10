@@ -98,7 +98,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
             <TableRow key={s.id}>
               <TableCell className="max-w-80">
                 <div className="truncate font-medium">{s.name}</div>
-                {s.name !== s.file.path && <div className="truncate text-xs text-muted-foreground">{s.file.path}</div>}
+                <Shared share={s} className="truncate text-xs text-muted-foreground" />
               </TableCell>
               <TableCell>
                 <StateBadge share={s} />
@@ -122,7 +122,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{s.name}</div>
-                {s.name !== s.file.path && <div className="truncate text-sm text-muted-foreground">{s.file.path}</div>}
+                <Shared share={s} className="truncate text-sm text-muted-foreground" />
               </div>
               <Actions share={s} />
             </div>
@@ -224,4 +224,11 @@ function Actions({ share: s }: { share: Share }) {
       )}
     </span>
   );
+}
+
+/** What a share shares, under its name: the file's path, or how many files. */
+function Shared({ share, className }: { share: Share; className: string }) {
+  const { t } = useTranslation();
+  if (share.files.length > 1) return <div className={className}>{t("shares.nFiles", { count: share.files.length })}</div>;
+  return share.name !== share.file.path && <div className={className}>{share.file.path}</div>;
 }

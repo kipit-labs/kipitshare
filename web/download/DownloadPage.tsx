@@ -1,4 +1,4 @@
-import { CircleCheck, Download, Eye, EyeOff, File, Link2Off } from "lucide-react";
+import { CircleCheck, Download, Eye, EyeOff, File, Files, Link2Off } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 // The kit's button styles and input, not its Button: that one brings tooltips, too heavy for the page's budget.
 import { buttonVariants } from "@kipit-labs/kipitidy/button";
@@ -8,8 +8,18 @@ import { browserLang, langs, size, words, type Lang } from "./i18n";
 
 const names: Record<Lang, string> = { en: "English", fr: "Français" };
 
-/** What the server says the page shows: GET /d/{id}/info. */
-type Info = { name: string; size: number; downloadsLeft: number | null; expiresAt: string; password: boolean; unlocked: boolean };
+/** What the server says the page shows: GET /d/{id}/info. size is all the files', files (once unlocked) each of a share
+ * of several. */
+type Info = {
+  name: string;
+  size: number;
+  count: number;
+  files?: { name: string; size: number }[];
+  downloadsLeft: number | null;
+  expiresAt: string;
+  password: boolean;
+  unlocked: boolean;
+};
 
 type Problem = "wrong" | "tooMany" | "busy" | "failed";
 
@@ -23,10 +33,12 @@ export function DownloadPage() {
   const [lang, setLang] = useState<Lang>(() => browserLang(navigator.languages ?? [navigator.language]));
   const w = words[lang];
   const [info, setInfo] = useState<Info | null>();
-  useEffect(() => {
+  const load = () =>
     fetch(`${base}/info`)
       .then((r) => (r.ok ? r.json() : null))
       .then(setInfo, () => setInfo(null));
+  useEffect(() => {
+    void load();
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -49,7 +61,7 @@ export function DownloadPage() {
             <p className="text-muted-foreground">{w.goneDescription}</p>
           </>
         ) : (
-          info && <Card info={info} lang={lang} onGone={() => setInfo(null)} />
+          info && <Card info={info} lang={lang} onGone={() => setInfo(null)} onUnlocked={load} />
         )}
       </main>
       <nav aria-label={w.language} className="flex justify-center gap-4 text-sm">
@@ -70,10 +82,11 @@ export function DownloadPage() {
   );
 }
 
-function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => void }) {
+function Card({ info, lang, onGone, onUnlocked }: { info: Info; lang: Lang; onGone: () => void; onUnlocked: () => Promise<void> }) {
   const w = words[lang];
   const field = useId();
-  const [unlocked, setUnlocked] = useState(info.unlocked);
+  const [opened, setUnlocked] = useState(false);
+  const unlocked = opened || info.unlocked; // a share of several is unlocked by loading its info again
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [problem, setProblem] = useState<Problem>();
@@ -85,6 +98,7 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
     hour: "2-digit",
     minute: "2-digit",
   });
+  const many = info.count > 1;
   const label = `${w.download} ${size(info.size, lang)}`;
 
   const unlock = async (e: FormEvent) => {
@@ -99,6 +113,7 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
       });
       if (r.status === 404) return onGone();
       if (!r.ok) return setProblem(({ 401: "wrong", 429: "tooMany", 503: "busy" } as const)[r.status as 401] ?? "failed");
+      if (many) return void (await onUnlocked()); // the list of files, to take all or one
       setUnlocked(true);
       location.assign(`${base}/file`); // an attachment: the page stays
     } catch {
@@ -111,10 +126,10 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
   return (
     <section aria-labelledby={`${field}-name`} className="space-y-4 rounded-xl border bg-card p-6 shadow-sm">
       <span className="flex size-13 items-center justify-center rounded-xl bg-muted">
-        <File className="size-6" aria-hidden />
+        {many ? <Files className="size-6" aria-hidden /> : <File className="size-6" aria-hidden />}
       </span>
       <div className="space-y-1.5">
-        <p className="text-sm text-muted-foreground">{w.shared}</p>
+        <p className="text-sm text-muted-foreground">{many ? w.sharedMany.replace("{n}", String(info.count)) : w.shared}</p>
         <h1 id={`${field}-name`} className="font-heading text-2xl leading-tight font-semibold tracking-tight break-words">
           {info.name}
         </h1>
@@ -122,6 +137,12 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
         <dt className="text-muted-foreground">{w.size}</dt>
         <dd className="font-mono">{size(info.size, lang)}</dd>
+        {many && (
+          <>
+            <dt className="text-muted-foreground">{w.files}</dt>
+            <dd>{info.count}</dd>
+          </>
+        )}
         {info.downloadsLeft !== null && (
           <>
             <dt className="text-muted-foreground">{w.left}</dt>
@@ -139,9 +160,23 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
           </p>
           <a href={`${base}/file`} className={buttonVariants({ size: "lg", className: "w-full" })}>
             <Download />
-            {label}
+            {many ? `${w.downloadAll} ${size(info.size, lang)}` : label}
           </a>
+          {many && <p className="text-sm text-muted-foreground">{w.tar}</p>}
           <p className="text-sm text-muted-foreground">{info.password ? `${w.resume} ${w.noPassword}` : w.resume}</p>
+          {info.files && (
+            <ul aria-label={w.files} className="divide-y rounded-lg border text-sm">
+              {info.files.map((f, i) => (
+                <li key={f.name}>
+                  <a href={`${base}/files/${i}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                    <Download className="size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1 break-all">{f.name}</span>
+                    <span className="shrink-0 font-mono text-muted-foreground">{size(f.size, lang)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <form onSubmit={unlock} className="space-y-3">
@@ -179,7 +214,7 @@ function Card({ info, lang, onGone }: { info: Info; lang: Lang; onGone: () => vo
           )}
           <button type="submit" disabled={busy} className={buttonVariants({ size: "lg", className: "w-full" })}>
             <Download />
-            {label}
+            {many ? w.open : label}
           </button>
         </form>
       )}
