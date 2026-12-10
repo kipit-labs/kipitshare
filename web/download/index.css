@@ -5,7 +5,7 @@
    component (25 KB of CSS gzipped); `not` drops that, the two lines after it take back what the page needs. */
 @source not "../node_modules";
 @source "../node_modules/@kipit-labs/kipitidy/dist/button.js";
-@source "../node_modules/@kipit-labs/kipitidy/dist/input.js";
+@source "../node_modules/@kipit-labs/kipitidy/dist/floating-input.js";
 
 /* The admin app's sky primary (src/index.css), without the accounts pages' styles. */
 :root {
