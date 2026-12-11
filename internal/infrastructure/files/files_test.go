@@ -102,6 +102,56 @@ func TestRemoveRefusesPathsOut(t *testing.T) {
 	}
 }
 
+// Pruning a folder removes the folders under it left empty, deepest first, and itself once empty; a folder still
+// holding a file stays, and so do the folders above it. Nothing outside the library is touched, through .. or a symlink.
+func TestPrune(t *testing.T) {
+	v, dir := open(t)
+	lib := filepath.Join(dir, "library")
+	for _, d := range []string{"films/old/1998", "films/empty", "photos/2026"} {
+		if err := os.MkdirAll(filepath.Join(lib, d), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(lib, "films", "copying", "e.mkv.part"), "e")
+	write(t, filepath.Join(dir, "other", "empty", ".keep"), "")
+	if err := os.Remove(filepath.Join(dir, "other", "empty", ".keep")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "other"), filepath.Join(lib, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Prune("films"); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]bool{"films/old": false, "films/empty": false, "films/copying/e.mkv.part": true, "photos/2026": true} {
+		if _, err := os.Stat(filepath.Join(lib, p)); (err == nil) != want {
+			t.Errorf("%s there: %v, want %v", p, err == nil, want)
+		}
+	}
+	if err := v.Prune("photos"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(lib, "photos")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("an empty tree stays: %v", err)
+	}
+	if err := v.Prune("photos"); err != nil {
+		t.Errorf("pruning a folder already gone: %v", err)
+	}
+	for _, p := range []string{"..", "../other", "/tmp", "", "link/empty"} {
+		if err := v.Prune(p); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("Prune(%q) = %v, want ErrNotFound", p, err)
+		}
+	}
+	if err := v.Prune("link"); err != nil {
+		t.Errorf("Prune of a symlink: %v", err)
+	}
+	for _, p := range []string{"other/empty", "library/link"} {
+		if _, err := os.Lstat(filepath.Join(dir, p)); err != nil {
+			t.Errorf("%s went: %v", p, err)
+		}
+	}
+}
+
 // An incoming file grows by appends and moves into the library under a free name, never over a file.
 func TestIncomingAndPublish(t *testing.T) {
 	v, dir := open(t)

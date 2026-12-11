@@ -35,6 +35,32 @@ test("a folder copied into the library is shared and downloaded whole or file by
   await expect.poll(async () => (await listed(baseURL)).filter((p) => p.startsWith(`${folder}/`)).length, { timeout: 40_000 }).toBe(2);
 
   await admin.goto("/");
+  // the library opens like a folder: its files and its subfolders, a path back up, the browser's back button
+  const entry = (text: string) => admin.getByRole(phone ? "listitem" : "row").filter({ hasText: text });
+  await admin.getByRole("link", { name: folder }).click();
+  await expect(entry("notes.txt")).toBeVisible();
+  await expect(entry("beach.jpg")).toBeHidden();
+  await admin.getByRole("link", { name: "day1" }).click();
+  await expect(entry("beach.jpg")).toBeVisible();
+  const path = admin.getByRole("navigation", { name: "Folder path" });
+  await expect(path.getByRole("listitem")).toHaveText(["Library", folder, "day1"]);
+  await path.getByRole("link", { name: folder }).click();
+  await expect(entry("notes.txt")).toBeVisible();
+  await admin.goBack();
+  await expect(entry("beach.jpg")).toBeVisible();
+  // a filter searches the open folder and the ones under it, each file saying where it is
+  await path.getByRole("link", { name: "Library" }).click();
+  // a folder's row shares it: the dialog opens on that folder, and the page stays where it was
+  await entry(folder).getByRole("button", { name: `Share ${folder}` }).click();
+  const fromRow = admin.getByRole("dialog", { name: "New share" });
+  await expect(fromRow).toContainText(folder);
+  await expect(fromRow.getByText("2 files · 2 kB")).toBeVisible();
+  await expect(fromRow.getByRole("radio", { name: "A folder" })).toHaveCount(0);
+  await admin.keyboard.press("Escape");
+  await expect(fromRow).toBeHidden();
+  await expect(path).toBeHidden();
+  await admin.getByRole("searchbox", { name: "Filter by name" }).fill(`${folder}/day1`);
+  await expect(entry("beach.jpg")).toContainText(`${folder}/day1/`);
   await navTo(admin, "Shares");
   await admin.getByRole("button", { name: "New share" }).click();
   const dialog = admin.getByRole("dialog", { name: "New share" });
@@ -68,6 +94,15 @@ test("a folder copied into the library is shared and downloaded whole or file by
   await list.getByRole("link", { name: /notes\.txt/ }).click();
   expect((await download).suggestedFilename()).toBe("notes.txt");
   await page.context().close();
+
+  // the folder is deleted whole from its row, once confirmed: its files go from the list and the volume
+  await navTo(admin, "Library");
+  await entry(folder).getByRole("button", { name: `Delete ${folder}` }).click();
+  const confirm = admin.getByRole("alertdialog");
+  await expect(confirm).toContainText("Its 2 files are removed from the volume, and their shares end.");
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(entry(folder)).toBeHidden();
+  await expect.poll(async () => (await listed(baseURL)).filter((p) => p.startsWith(`${folder}/`))).toEqual([]);
 });
 
 // The owner ticks two uploads in the New share dialog; the share lists them as two files.

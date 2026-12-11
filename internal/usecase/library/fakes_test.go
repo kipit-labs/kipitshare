@@ -139,6 +139,7 @@ type fakeVol struct {
 	incoming map[string]*bytes.Buffer
 	free     int64
 	full     int
+	pruned   []string
 }
 
 func newVol() *fakeVol {
@@ -165,6 +166,13 @@ func (v *fakeVol) Remove(p string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	delete(v.entries, p)
+	return nil
+}
+
+func (v *fakeVol) Prune(dir string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.pruned = append(v.pruned, dir)
 	return nil
 }
 

@@ -34,8 +34,8 @@ const LIMITS = ["1", "3", "10", "unlimited", "other"] as const;
 const ENDS = [1, 7, 30] as const;
 
 /** The New share dialog, opened by trigger: the form, then the link and the password, shown this once. file is the
- * file to share, else the dialog asks for files, or a folder of the library. */
-export function NewShareDialog({ file, trigger }: { file?: LibraryFile; trigger: ReactNode }) {
+ * file to share, folder the folder of the library to share, else the dialog asks for files, or a folder. */
+export function NewShareDialog({ file, folder, trigger }: { file?: LibraryFile; folder?: string; trigger: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<{ share: Share; password: string }>();
   const { t } = useTranslation();
@@ -57,7 +57,7 @@ export function NewShareDialog({ file, trigger }: { file?: LibraryFile; trigger:
               <ResponsiveSheetTitle>{t("shares.new")}</ResponsiveSheetTitle>
               <ResponsiveSheetDescription>{t("shares.newDescription")}</ResponsiveSheetDescription>
             </ResponsiveSheetHeader>
-            <ShareForm file={file} onCreated={(share, password) => setCreated({ share, password })} />
+            <ShareForm file={file} folder={folder} onCreated={(share, password) => setCreated({ share, password })} />
           </>
         )}
       </ResponsiveSheetContent>
@@ -65,15 +65,23 @@ export function NewShareDialog({ file, trigger }: { file?: LibraryFile; trigger:
   );
 }
 
-function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Share, password: string) => void }) {
+function ShareForm({
+  file,
+  folder: given,
+  onCreated,
+}: {
+  file?: LibraryFile;
+  folder?: string;
+  onCreated: (s: Share, password: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const id = useId();
   const files = useQuery({ queryKey: ["files"], queryFn: api.files, enabled: !file });
   const choices = (files.data ?? []).filter((f) => !f.missingAt);
-  const [mode, setMode] = useState<"files" | "folder">("files");
+  const [mode, setMode] = useState<"files" | "folder">(given ? "folder" : "files");
   const [ids, setIds] = useState<string[]>([]);
-  const [folder, setFolder] = useState("");
+  const [folder, setFolder] = useState(given ?? "");
   const [filter, setFilter] = useState("");
   const byFolder = mode === "folder" && !file;
   const picked = file
@@ -132,6 +140,18 @@ function ShareForm({ file, onCreated }: { file?: LibraryFile; onCreated: (s: Sha
           <>
             <p className="text-sm font-medium">{t("shares.file")}</p>
             <p className="truncate text-sm">{file.path}</p>
+          </>
+        ) : given ? (
+          <>
+            <p className="text-sm font-medium">{t("shares.folder")}</p>
+            <p className="truncate text-sm">{given}</p>
+            {files.isPending ? (
+              <Loading />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t("shares.picked", { count: picked.length, size: formatBytes(total, i18n.language) })}
+              </p>
+            )}
           </>
         ) : (
           <>

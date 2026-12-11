@@ -47,7 +47,6 @@
     "added": "Added",
     "actions": "Actions",
     "missing": "Missing",
-    "root": "Library root",
     "from": {
       "upload": "Upload",
       "drop": "Drop"
@@ -62,7 +61,17 @@
     "deleteShares_other": "The file is removed from the volume, and its {{count}} active shares end. This can't be undone.",
     "sharesCount_one": "{{count}} share",
     "sharesCount_other": "{{count}} shares",
-    "downloads": "Downloads"
+    "downloads": "Downloads",
+    "filter": "Filter by name",
+    "noMatch": "No file matches this name.",
+    "share": "Share",
+    "folderCount_one": "{{count}} file",
+    "folderCount_other": "{{count}} files",
+    "emptyFolder": "Nothing in this folder any more.",
+    "path": "Folder path",
+    "here": "This folder",
+    "deleteFolder_one": "Its file is removed from the volume, and its shares end. This can't be undone.",
+    "deleteFolder_other": "Its {{count}} files are removed from the volume, and their shares end. This can't be undone."
   },
   "shares": {
     "title": "Shares",

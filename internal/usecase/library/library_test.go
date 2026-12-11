@@ -1,6 +1,7 @@
 package library
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -146,6 +147,43 @@ func TestNames(t *testing.T) {
 	} {
 		if validName(name) != ok {
 			t.Errorf("validName(%q) = %v", name, !ok)
+		}
+	}
+}
+
+// Deleting a folder deletes every listed file under it, in its subfolders too, then the folders left empty; a
+// neighbour sharing its name's start and a copy still under way stay.
+func TestDeleteFolder(t *testing.T) {
+	s, _, v, c := newService(t)
+	for _, p := range []string{"films/a.mkv", "films/old/b.mkv", "films2/c.mkv", "d.mp4"} {
+		v.put(p, 1, c.Now())
+	}
+	for range 2 {
+		_ = s.Scan(ctx())
+		c.add(11 * time.Second)
+	}
+	v.put("films/e.mkv.part", 1, c.Now())
+	if err := s.DeleteFolder(ctx(), "films"); err != nil {
+		t.Fatal(err)
+	}
+	if got := paths(t, s); !slices.Equal(got, []string{"d.mp4", "films2/c.mkv"}) {
+		t.Errorf("listed after: %v", got)
+	}
+	left, _ := v.List()
+	var on []string
+	for _, e := range left {
+		on = append(on, e.Path)
+	}
+	slices.Sort(on)
+	if !slices.Equal(on, []string{"d.mp4", "films/e.mkv.part", "films2/c.mkv"}) {
+		t.Errorf("on the volume after: %v", on)
+	}
+	if !slices.Equal(v.pruned, []string{"films"}) {
+		t.Errorf("pruned %v", v.pruned)
+	}
+	for _, f := range []string{"films", "", "/", "nope", "films2/c.mkv"} {
+		if err := s.DeleteFolder(ctx(), f); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("%q: %v", f, err)
 		}
 	}
 }

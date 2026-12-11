@@ -80,6 +80,8 @@ type Volume interface {
 	// List walks the library: its regular files, symlinks to files inside it included, hidden folders skipped.
 	List() ([]Entry, error)
 	Remove(path string) error
+	// Prune removes the folder dir and the folders under it that are empty; a folder still holding anything stays.
+	Prune(dir string) error
 
 	// Incoming lists the IDs of the incoming files.
 	Incoming() ([]string, error)
