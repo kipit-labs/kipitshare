@@ -16,9 +16,11 @@ const (
 
 // Status is what the app is doing, for the header and for whoever scales it down.
 type Status struct {
-	// ActiveShares counts the active shares and the ended ones downloaded from in the last quarter of an hour: zero
-	// means nobody needs the app now.
+	// ActiveShares counts the active shares, the ended ones downloaded from in the last quarter of an hour, and those
+	// sending a file now: zero means nobody needs the app now.
 	ActiveShares int `json:"activeShares"`
+	// Downloading counts the requests sending a file now.
+	Downloading int `json:"downloading"`
 	// Shares counts the shares active now, as the Shares page lists them: what the header shows.
 	Shares       int   `json:"shares"`
 	Files        int   `json:"files"` // on the volume
@@ -32,7 +34,14 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	now := s.clock.Now()
 	var st Status
 	var err error
-	if st.ActiveShares, err = s.repo.ActiveShares(ctx, now, now.Add(-quiet)); err != nil {
+	serving := s.serving.perShare()
+	ids := make([]string, 0, len(serving))
+	for id, n := range serving {
+		ids = append(ids, id)
+		st.Downloading += n
+	}
+	// A download running for longer than quiet still counts: its share is serving.
+	if st.ActiveShares, err = s.repo.ActiveShares(ctx, now, now.Add(-quiet), ids); err != nil {
 		return st, err
 	}
 	files, err := s.lib.List(ctx)
@@ -65,3 +74,6 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 func (s *Service) Activity(ctx context.Context, before string) ([]domain.Event, error) {
 	return s.repo.ListEvents(ctx, before, eventsPage)
 }
+
+// Serving is how many requests send each share's files now, by share id.
+func (s *Service) Serving() map[string]int { return s.serving.perShare() }

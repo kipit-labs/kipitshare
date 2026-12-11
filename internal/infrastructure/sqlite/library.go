@@ -23,11 +23,12 @@ type fileRow struct {
 	MissingAt *time.Time
 	DeletedAt *time.Time
 	Shares    int `bun:",scanonly"`
+	Downloads int `bun:",scanonly"`
 }
 
 func (r fileRow) domain() domain.File {
 	return domain.File{ID: r.ID, Path: r.Path, Size: r.Size, MTime: r.MTime, Origin: domain.Origin(r.Origin), CreatedAt: r.CreatedAt,
-		MissingAt: r.MissingAt, Shares: r.Shares}
+		MissingAt: r.MissingAt, Shares: r.Shares, Downloads: r.Downloads}
 }
 
 type uploadRow struct {
@@ -50,6 +51,7 @@ func (s *Store) ListFiles(ctx context.Context) ([]domain.File, error) {
 	// shortcut: an expired share counts until the sweeper ends it, a minute at most; pass now when that matters.
 	err := s.db.NewSelect().Model(&rows).ColumnExpr("f.*").
 		ColumnExpr("(SELECT count(*) FROM "+sharesOf+" AND o.ended_at IS NULL) AS shares").
+		ColumnExpr("(SELECT coalesce(sum(x.downloads), 0) FROM share_files AS x WHERE x.file_id = f.id) AS downloads").
 		Where("deleted_at IS NULL").Order("created_at DESC", "id DESC").Scan(ctx)
 	out := make([]domain.File, len(rows))
 	for i, r := range rows {

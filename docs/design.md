@@ -137,8 +137,11 @@ phone-first card that stays a card on a desktop.
   bytes: the size is known up front and Range and If-Range resume it like a file. It goes out through a 32 KB copy,
   not sendfile, and needs no reading ahead: no CRC, no compression (what people share this way is mostly
   compressed already). tar opens on macOS, Linux and Windows 10+; a phone takes the files one by one.
-- **Counting:** one download per session, counted when a response that ends at the last byte of the file (or of the
-  archive) has been fully written: for several files, the first file or archive sent whole. Resumes and download managers opening several ranges count once. The limit reached ends the share: no new
+- **Counting:** one download per session, counted once the session has received every byte of a file (or of the
+  archive), whatever order its requests came in: for several files, the first file or archive held whole. Resumes and
+  download managers opening several ranges count once, and only when the last missing part arrives, not when the chunk
+  holding the file's end does. Each file of a share also counts its own whole downloads (one per session; the archive
+  counts each of its files), and the library adds them up per file. The limit reached ends the share: no new
   session unlocks, and sessions already open may finish and resume.
 - **Without a browser:** the README gives the curl recipe (`curl -c jar --json '{"password":"…"}' …/unlock`, then
   `curl -b jar -OJ -C - …/file`). A request to `/file` without a live session is sent to `/d/{id}` (303), whatever
@@ -207,7 +210,8 @@ web/
   upload row), and events older than 90 days.
 - **Counting without losing sendfile:** `/file` wraps the `ResponseWriter` in a counter that also implements
   `io.ReaderFrom` by passing it on, so `ServeContent`'s copy still reaches `sendfile`; after `ServeContent` returns,
-  the handler knows the range served and the bytes written, and counts the session if it ended at the last byte.
+  the handler knows where the range began and the bytes written, and records that part of the file for the session
+  (`download_progress`, merged ranges); the session counts once its parts cover the file.
 - **One process, one replica.** Limiters and the scanner's candidates live in memory and are lost on restart, which
   only restarts their windows; everything a recipient or the owner relies on is in SQLite.
 
@@ -254,9 +258,10 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `settings` | key, value | instance values made on first start |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
-| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at | `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
-| `share_files` | share_id, file_id, position | every file of a share, in the recipient's order; `shares.file_id` stays, the first of them |
+| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at, visits, bytes_sent, sending_ms, last_sent_at | `visits` the sessions opened, `bytes_sent` what its files sent, `sending_ms` how long its sessions were sending (a session's parallel requests count once), `last_sent_at` its last bytes: the recap; `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
+| `share_files` | share_id, file_id, position, downloads | every file of a share, in the recipient's order; `shares.file_id` stays, the first of them; `downloads` its whole downloads through this share |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
+| `download_progress` | session_id, position, ranges, done_at | the bytes a session received of each file of its share (`position` -1 for the archive), merged as `"0-100,200-300"` (ends excluded, at most 512 pieces); `done_at` once whole; gone with its session |
 | `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`); written by the store in the transaction of the change it records |
 | `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user; one scope in v1, so no scope column yet |
 
@@ -285,7 +290,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | Method | Path | Does |
 |---|---|---|
 | POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, mtime, origin, createdAt, missingAt?}` (`shares`: 0, a new file has none); a body cut short leaves nothing |
-| GET | `/api/v1/files` | every file not deleted, missing ones flagged; `shares` is how many of its shares haven't ended |
+| GET | `/api/v1/files` | every file not deleted, missing ones flagged; `shares` is how many of its shares haven't ended, `downloads` its whole downloads through any share |
 | DELETE | `/api/v1/files/{id}` | deletes the file from the volume and ends its shares; `204` |
 | OPTIONS | `/api/v1/uploads` | tus discovery: `Tus-Version: 1.0.0`, `Tus-Extension: creation,termination`, `Tus-Max-Size` (free space) |
 | POST | `/api/v1/uploads` | tus creation: `Upload-Length`, `Upload-Metadata: filename <base64>` → `201`, `Location: /api/v1/uploads/{id}` |
@@ -294,10 +299,10 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
 | GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
 | POST | `/api/v1/shares` | `{fileId \| fileIds \| folder, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
-| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}, files [same as file]}`: `file` the first of `files`; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
+| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}, files [same as file, with downloads], recap {visits, bytesSent, sendingMs, speed, lastSentAt, downloading}}`: `file` the first of `files`; `files[].downloads` the whole downloads of each file; `recap.speed` is bytes a second while sending (`bytesSent` over `sendingMs`), `downloading` the requests sending its files now; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
 | GET | `/api/v1/shares/{id}/password` | `{password}` (`""` for a share without one) to the share's creator or an admin, `Cache-Control: no-store`, logged as `password_viewed`; `403 not_your_share` for another member, `409 password_not_kept` once ended or for a share made before passwords were kept, `404 not_found` |
 | DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
-| GET | `/api/v1/status` | `{activeShares, shares, files, bytes, lockedShares, free, version}`: `version` the running build (shown under the sidebar's storage bar); `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
+| GET | `/api/v1/status` | `{activeShares, downloading, shares, files, bytes, lockedShares, free, version}`: `downloading` the requests sending a file now; `version` the running build (shown under the sidebar's storage bar); `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
 | GET | `/api/v1/history?before={eventId}` | a session only: 50 events a page, newest first, `{id, kind, shareId?, fileId?, ip?, detail?, at, shareName?, filePath?}`; the names are the share's and the file's now, absent once gone; `ip` on the recipients' events |
 | GET POST DELETE | `/api/v1/tokens[/{id}]` | a session only: list `[{id, name, userId, userName, createdAt, lastUsedAt?}]`, create (`{name}`, 1 to 64 characters → `201` the token with its `secret`, the only time it is shown), revoke (`204`; `404` again) |
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
@@ -322,8 +327,8 @@ Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (w
   extended by each `/file` request up to 48 h from the unlock. A request with a live cookie for the share reuses its
   session instead of opening another. At most 16 requests at once per session and 128 in all, past which `busy` (503,
   `Retry-After`): download managers back off.
-- **Counting:** a session counts once (`counted_at`), when a response that ends at the last byte was written to the
-  end. When `downloads` reaches `max_downloads` the share ends (`limit`) in the same transaction. The limit is checked
+- **Counting:** a session counts once (`counted_at`), when the parts its responses sent cover the whole file (a cut
+  response counts what it sent). When `downloads` reaches `max_downloads` the share ends (`limit`) in the same transaction. The limit is checked
   at unlock, not reserved: a share can end above its limit by the sessions already open when it was reached (two
   people unlocking a `1` share at the same minute both get the file). See Open questions. A multipart answer (several
   ranges in one request) never counts: download managers ask one range a request. HEAD never counts.
@@ -335,8 +340,9 @@ Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (w
   API removes it at once. The sweeper runs at start-up and every minute: it ends the shares past their end (`ended_at`
   is their end date, not the sweep's), deletes the files so left, and forgets expired sessions and events over 90
   days.
-- **`activeShares`** counts active shares plus ended ones whose sessions served a request in the last 15 minutes, so
-  the control panel doesn't scale the app down under a download that is resuming. `files` and `bytes` are the
+- **`activeShares`** counts active shares, ended ones whose sessions served a request in the last 15 minutes, and
+  those sending a file now, so the control panel doesn't scale the app down under a download that is resuming, nor
+  under one request sending for longer than 15 minutes. `files` and `bytes` are the
   library's (not deleted, not missing).
 - **Uploads:** one PATCH at a time per upload; after each, the file is synced and the offset is what is on disk, so a
   cut request keeps what arrived. Uploads idle 24 h are deleted. A finished upload is renamed into the library (same

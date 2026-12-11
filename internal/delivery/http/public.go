@@ -140,10 +140,9 @@ func (p *Public) file(w http.ResponseWriter, r *http.Request) {
 	h.Set("ETag", fmt.Sprintf(`"%x-%x"`, d.Size, d.ModTime.UnixNano()))
 	c := &counter{ResponseWriter: w}
 	http.ServeContent(c, r, "", d.ModTime, d.Content)
-	if r.Method == http.MethodGet && c.complete(d.Size) {
-		if _, err := p.sh.Count(context.WithoutCancel(r.Context()), d.Session.ID, clientIP(r)); err != nil {
-			p.log.Error("counting a download", "share", id, "err", err)
-		}
+	start, end := c.span(r.Method)
+	if _, err := p.sh.Sent(context.WithoutCancel(r.Context()), d, clientIP(r), start, end, c.n); err != nil {
+		p.log.Error("recording a download", "share", id, "err", err)
 	}
 }
 
@@ -188,19 +187,21 @@ func (c *counter) ReadFrom(r io.Reader) (int64, error) {
 
 func (c *counter) Unwrap() http.ResponseWriter { return c.ResponseWriter }
 
-// complete is whether the response sent a file of size up to its last byte, all of what it promised.
-func (c *counter) complete(size int64) bool {
-	switch c.status {
-	case http.StatusOK:
-		return c.n == size
-	case http.StatusPartialContent:
-		// shortcut: a multipart answer (several ranges in one request) has no Content-Range and never counts; download
-		// managers ask one range a request.
-		var start, end, total int64
-		if _, err := fmt.Sscanf(c.Header().Get("Content-Range"), "bytes %d-%d/%d", &start, &end, &total); err != nil {
-			return false
+// span is the part of the file the response sent, [start, end): from where it began to as far as it got, cut short
+// or not. Nothing (end == start) for a HEAD, an error or a multipart answer (several ranges in one request: download
+// managers ask one range a request).
+func (c *counter) span(method string) (start, end int64) {
+	switch {
+	case method != http.MethodGet:
+		return 0, 0
+	case c.status == http.StatusOK:
+		return 0, c.n
+	case c.status == http.StatusPartialContent:
+		var last, total int64
+		if _, err := fmt.Sscanf(c.Header().Get("Content-Range"), "bytes %d-%d/%d", &start, &last, &total); err != nil {
+			return 0, 0
 		}
-		return end == size-1 && c.n == end-start+1
+		return start, start + min(c.n, last-start+1)
 	}
-	return false
+	return 0, 0
 }

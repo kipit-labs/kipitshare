@@ -71,26 +71,54 @@ func TestGate(t *testing.T) {
 
 func TestSlots(t *testing.T) {
 	s := newSlots(2, 3)
-	r1, _ := s.take("a")
-	if _, ok := s.take("a"); !ok {
+	r1, _ := s.take("a", "A", t0)
+	if _, ok := s.take("a", "A", t0); !ok {
 		t.Fatal("second of a")
 	}
-	if _, ok := s.take("a"); ok {
+	if _, ok := s.take("a", "A", t0); ok {
 		t.Error("third of a")
 	}
-	if _, ok := s.take("b"); !ok {
+	if _, ok := s.take("b", "A", t0); !ok {
 		t.Fatal("first of b")
 	}
-	if _, ok := s.take("c"); ok {
+	if got := s.perShare(); len(got) != 1 || got["A"] != 3 {
+		t.Errorf("per share: %v", got)
+	}
+	if _, ok := s.take("c", "C", t0); ok {
 		t.Error("past the total")
 	}
-	r1()
-	r1() // twice is once
-	if _, ok := s.take("c"); !ok {
+	if d := r1(t0.Add(time.Minute)); d != 0 {
+		t.Errorf("a's other request still runs, yet %v", d)
+	}
+	r1(t0) // twice is once
+	if _, ok := s.take("c", "C", t0); !ok {
 		t.Error("after a release")
 	}
-	if _, ok := s.take("c"); ok {
+	if _, ok := s.take("c", "C", t0); ok {
 		t.Error("released twice")
+	}
+}
+
+// A session's sending time runs from its first request to the end of its last, overlaps counted once.
+func TestSlotsSending(t *testing.T) {
+	s := newSlots(4, 8)
+	r1, _ := s.take("a", "A", t0)
+	r2, _ := s.take("a", "A", t0.Add(time.Second))
+	if d := r1(t0.Add(5 * time.Second)); d != 0 {
+		t.Errorf("first ends while the second runs: %v", d)
+	}
+	if d := r2(t0.Add(9 * time.Second)); d != 9*time.Second {
+		t.Errorf("last ends: %v", d)
+	}
+	if got := s.perShare(); len(got) != 0 {
+		t.Errorf("nothing runs: %v", got)
+	}
+	r3, _ := s.take("a", "A", t0.Add(time.Minute))
+	if d := r3(t0.Add(time.Minute + 2*time.Second)); d != 2*time.Second {
+		t.Errorf("a later request: %v", d)
+	}
+	if d := r3(t0.Add(time.Hour)); d != 0 {
+		t.Errorf("released twice: %v", d)
 	}
 }
 

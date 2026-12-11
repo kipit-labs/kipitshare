@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
@@ -32,6 +31,10 @@ type shareRow struct {
 	FailedAttempts  int    `bun:",notnull"`
 	LockedAt        *time.Time
 	CreatedAt       time.Time
+	Visits          int   `bun:",notnull"`
+	BytesSent       int64 `bun:",notnull"`
+	SendingMs       int64 `bun:",notnull"`
+	LastSentAt      *time.Time
 	File            *fileRow       `bun:"rel:belongs-to,join:file_id=id"`
 	Items           []shareFileRow `bun:"rel:has-many,join:id=share_id"`
 }
@@ -39,22 +42,25 @@ type shareRow struct {
 type shareFileRow struct {
 	bun.BaseModel `bun:"table:share_files,alias:sf"`
 
-	ShareID  string   `bun:"share_id,pk"`
-	Position int      `bun:"position,pk"`
-	FileID   string   `bun:"file_id"`
-	File     *fileRow `bun:"rel:belongs-to,join:file_id=id"`
+	ShareID   string   `bun:"share_id,pk"`
+	Position  int      `bun:"position,pk"`
+	FileID    string   `bun:"file_id"`
+	Downloads int      `bun:",notnull"`
+	File      *fileRow `bun:"rel:belongs-to,join:file_id=id"`
 }
 
 func (r shareRow) domain() domain.Share {
 	s := domain.Share{ID: r.ID, FileID: r.FileID, CreatedBy: r.CreatedBy, DisplayName: r.DisplayName, PasswordHash: r.PasswordHash, Password: r.Password,
 		MaxDownloads: r.MaxDownloads, Downloads: r.Downloads, ExpiresAt: r.ExpiresAt, DeleteFileOnEnd: r.DeleteFileOnEnd, EndedAt: r.EndedAt,
-		EndReason: domain.EndReason(r.EndReason), FailedAttempts: r.FailedAttempts, LockedAt: r.LockedAt, CreatedAt: r.CreatedAt}
+		EndReason: domain.EndReason(r.EndReason), FailedAttempts: r.FailedAttempts, LockedAt: r.LockedAt, CreatedAt: r.CreatedAt,
+		Visits: r.Visits, BytesSent: r.BytesSent, Sending: time.Duration(r.SendingMs) * time.Millisecond, LastSentAt: r.LastSentAt}
 	if r.File != nil {
 		s.File = r.File.domain()
 	}
 	for _, it := range r.Items {
 		if it.File != nil {
 			s.Files = append(s.Files, it.File.domain())
+			s.FileDownloads = append(s.FileDownloads, it.Downloads)
 		}
 	}
 	return s
@@ -220,20 +226,29 @@ func (s *Store) FilesToDelete(ctx context.Context, now time.Time) ([]domain.File
 	return out, mapErr(err)
 }
 
-func (s *Store) ActiveShares(ctx context.Context, now, since time.Time) (int, error) {
-	n, err := s.db.NewSelect().Model((*shareRow)(nil)).
-		Where("(s."+on+" AND s.locked_at IS NULL AND NOT EXISTS (SELECT 1 FROM share_files AS x JOIN files AS f ON f.id = x.file_id"+
-			" WHERE x.share_id = s.id AND f.missing_at IS NOT NULL))"+
-			" OR EXISTS (SELECT 1 FROM download_sessions WHERE share_id = s.id AND last_used_at > ?)", stamp(now), stamp(since)).
-		Count(ctx)
+func (s *Store) ActiveShares(ctx context.Context, now, since time.Time, serving []string) (int, error) {
+	q := s.db.NewSelect().Model((*shareRow)(nil)).WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+		q = q.Where("(s."+on+" AND s.locked_at IS NULL AND NOT EXISTS (SELECT 1 FROM share_files AS x JOIN files AS f ON f.id = x.file_id"+
+			" WHERE x.share_id = s.id AND f.missing_at IS NOT NULL))", stamp(now)).
+			WhereOr("EXISTS (SELECT 1 FROM download_sessions WHERE share_id = s.id AND last_used_at > ?)", stamp(since))
+		if len(serving) > 0 {
+			q = q.WhereOr("s.id IN (?)", bun.List(serving))
+		}
+		return q
+	})
+	n, err := q.Count(ctx)
 	return n, mapErr(err)
 }
 
 func (s *Store) AddDownloadSession(ctx context.Context, d domain.DownloadSession) error {
 	row := sessionDLRow{ID: d.ID, TokenHash: d.TokenHash, ShareID: d.ShareID, IP: d.IP, CreatedAt: stamp(d.CreatedAt),
 		ExpiresAt: stamp(d.ExpiresAt), LastUsedAt: stamp(d.LastUsedAt)}
-	_, err := s.db.NewInsert().Model(&row).Exec(ctx)
-	return mapErr(err)
+	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
+			return err
+		}
+		return affected(tx.NewUpdate().Model((*shareRow)(nil)).Set("visits = visits + 1").Where("id = ?", d.ShareID).Exec(ctx))
+	}))
 }
 
 func (s *Store) DownloadSession(ctx context.Context, shareID, tokenHash string, now time.Time) (domain.DownloadSession, error) {
@@ -246,35 +261,6 @@ func (s *Store) DownloadSession(ctx context.Context, shareID, tokenHash string, 
 func (s *Store) TouchDownloadSession(ctx context.Context, id string, used, expires time.Time) error {
 	return affected(s.db.NewUpdate().Model((*sessionDLRow)(nil)).Set("last_used_at = ?, expires_at = ?", stamp(used), stamp(expires)).
 		Where("id = ?", id).Exec(ctx))
-}
-
-func (s *Store) CountDownload(ctx context.Context, id, ip string, at time.Time) (bool, error) {
-	var counted bool
-	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		var shareID string
-		err := tx.NewUpdate().Model((*sessionDLRow)(nil)).Set("counted_at = ?", stamp(at)).Where("id = ? AND counted_at IS NULL", id).
-			Returning("share_id").Scan(ctx, &shareID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil // counted before
-		}
-		if err != nil {
-			return err
-		}
-		counted = true
-		var r shareRow
-		if err := tx.NewUpdate().Model(&r).Set("downloads = downloads + 1").Where("id = ?", shareID).
-			Returning("file_id, downloads, max_downloads").Scan(ctx); err != nil {
-			return err
-		}
-		if err := event(ctx, tx, domain.Event{Kind: domain.EventDownload, ShareID: shareID, FileID: r.FileID, IP: ip, At: at}); err != nil {
-			return err
-		}
-		if r.MaxDownloads == nil || r.Downloads < *r.MaxDownloads {
-			return nil
-		}
-		return end(ctx, tx, func(q *bun.UpdateQuery) *bun.UpdateQuery { return q.Where("id = ?", shareID) }, domain.EndLimit, at)
-	})
-	return counted, mapErr(err)
 }
 
 func (s *Store) Forget(ctx context.Context, sessions, events time.Time) error {

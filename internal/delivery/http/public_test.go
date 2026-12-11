@@ -155,13 +155,20 @@ func TestDownloadJourney(t *testing.T) {
 		t.Fatalf("downloads after one session's tries: %d", n)
 	}
 
-	// A second recipient reaches the limit: the share ends; nobody new gets in; she may resume.
+	// A second recipient's download manager asks the end first: it counts once he holds the whole file. That reaches
+	// the limit: the share ends; nobody new gets in; he may resume.
 	bob := newRecipient(a, "203.0.113.5")
 	if w := bob.unlock(sh.ID, "hunter2"); w.Code != http.StatusNoContent {
 		t.Fatalf("bob's unlock: %d", w.Code)
 	}
 	if w := bob.get(d+"/file", "bytes=5-9"); w.Code != http.StatusPartialContent {
 		t.Fatalf("bob: %d", w.Code)
+	}
+	if n := getShare(t, a, sh.ID).Downloads; n != 1 {
+		t.Fatalf("the file's end alone counted: %d", n)
+	}
+	if w := bob.get(d+"/file", "bytes=0-4"); w.Code != http.StatusPartialContent {
+		t.Fatalf("bob's start: %d", w.Code)
 	}
 	if got := getShare(t, a, sh.ID); got.Downloads != 2 || got.EndReason != domain.EndLimit {
 		t.Fatalf("at the limit: %+v", got)

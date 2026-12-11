@@ -50,6 +50,14 @@ type Share struct {
 	CreatedAt       time.Time
 	File            File   // the first file it shares, deleted or not
 	Files           []File // every file it shares, in order, the first included
+	// FileDownloads is how often each of Files was downloaded whole, in the same order.
+	FileDownloads []int
+	// Visits counts the download sessions opened; BytesSent what its files sent, Sending how long its sessions were
+	// sending them (a session's parallel requests count once) and LastSentAt when they last sent.
+	Visits     int
+	BytesSent  int64
+	Sending    time.Duration
+	LastSentAt *time.Time
 }
 
 // State is the share's state at now: an end date passed ends it, though the sweeper hasn't written it yet.
@@ -173,16 +181,19 @@ type ShareRepository interface {
 	// FilesToDelete are the files to delete at now: no share of theirs is still on, no session of them is live, and
 	// the share that ended last asked for it.
 	FilesToDelete(ctx context.Context, now time.Time) ([]File, error)
-	// ActiveShares counts the shares active at now, and the ended ones a session used after since.
-	ActiveShares(ctx context.Context, now, since time.Time) (int, error)
+	// ActiveShares counts the shares active at now, the ended ones a session used after since, and those of serving
+	// (sending a file now).
+	ActiveShares(ctx context.Context, now, since time.Time, serving []string) (int, error)
 
 	AddDownloadSession(ctx context.Context, d DownloadSession) error
 	// DownloadSession is share's live session (expiring after now) holding the token of tokenHash.
 	DownloadSession(ctx context.Context, shareID, tokenHash string, now time.Time) (DownloadSession, error)
 	TouchDownloadSession(ctx context.Context, id string, used, expires time.Time) error
-	// CountDownload counts session id's download, once, from ip; the share ends in the same step when it reaches its
-	// limit. Whether this call counted it.
-	CountDownload(ctx context.Context, id, ip string, at time.Time) (bool, error)
+	// Sent records what a response sent: the bytes, the sending time, and the part of the file the session now holds.
+	// Once the session holds all of a file it counts the file's download, and the first time it holds a whole file or
+	// the archive, the session's download of the share, once: the share ends in the same step at its limit. Whether
+	// this call counted the session's download.
+	Sent(ctx context.Context, s Sent) (bool, error)
 	// Forget drops the sessions expired before sessions and the events older than events.
 	Forget(ctx context.Context, sessions, events time.Time) error
 

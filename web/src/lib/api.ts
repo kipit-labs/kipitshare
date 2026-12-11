@@ -58,6 +58,8 @@ export type LibraryFile = {
   missingAt?: string;
   /** Its shares not ended. */
   shares: number;
+  /** Its whole downloads, through any share. */
+  downloads: number;
 };
 
 export type ShareState = "active" | "ended" | "missing" | "locked";
@@ -83,10 +85,16 @@ export type Share = {
   createdBy?: string;
   /** The first of files. */
   file: SharedFile;
-  files: SharedFile[];
+  /** Every file it shares, each with its whole downloads through it. */
+  files: (SharedFile & { downloads: number })[];
+  recap: Recap;
 };
 
 export type SharedFile = { id: string; path: string; size: number; origin: "upload" | "drop"; missingAt?: string };
+
+/** What a share's recipients did with it: sessions opened, bytes sent, how long its sessions were sending, the speed
+ * while sending (bytes a second, 0 before any), when it last sent, and the requests sending its files now. */
+export type Recap = { visits: number; bytesSent: number; sendingMs: number; speed: number; lastSentAt: string | null; downloading: number };
 
 /** What a new share asks for; expiresIn in seconds. */
 export type NewShare = {
@@ -110,7 +118,7 @@ export type NewToken = Token & { secret: string };
 
 /** GET /api/v1/status: activeShares counts the ended shares downloaded from in the last 15 minutes too, shares only
  * those active now (the header's count); free is what an upload may take. */
-export type Status = { activeShares: number; shares: number; files: number; bytes: number; lockedShares: number; free: number; version: string };
+export type Status = { activeShares: number; downloading: number; shares: number; files: number; bytes: number; lockedShares: number; free: number; version: string };
 
 export type EventKind = "upload" | "drop" | "missing" | "delete" | "download" | "ended" | "wrong_password" | "locked" | "password_viewed";
 

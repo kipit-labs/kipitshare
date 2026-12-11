@@ -158,6 +158,7 @@ function Files({ list, bytes }: { list: LibraryFile[]; bytes: (n: number) => str
             <TableHead>{t("library.origin")}</TableHead>
             <TableHead>{t("library.added")}</TableHead>
             <TableHead>{t("library.shares")}</TableHead>
+            <TableHead>{t("library.downloads")}</TableHead>
             <TableHead className="text-right">{t("library.actions")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -177,6 +178,7 @@ function Files({ list, bytes }: { list: LibraryFile[]; bytes: (n: number) => str
                 <TableCell>{t(`library.from.${f.origin}`)}</TableCell>
                 <TableCell>{added(f)}</TableCell>
                 <TableCell className="tabular-nums">{f.shares}</TableCell>
+                <TableCell className="tabular-nums">{f.downloads}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <ShareFile file={f} />
                   <Delete file={f} />
@@ -194,6 +196,7 @@ function Files({ list, bytes }: { list: LibraryFile[]; bytes: (n: number) => str
               <div className="text-sm text-muted-foreground">
                 {bytes(f.size)} · {t(`library.from.${f.origin}`)}
                 {f.shares > 0 && <> · {t("library.sharesCount", { count: f.shares })}</>}
+                {f.downloads > 0 && <> · {t("shares.nDownloads", { count: f.downloads })}</>}
                 {f.missingAt && <span className="font-semibold text-destructive"> · {t("library.missing")}</span>}
               </div>
             </div>

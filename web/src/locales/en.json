@@ -61,7 +61,8 @@
     "deleteShares_one": "The file is removed from the volume, and its active share ends. This can't be undone.",
     "deleteShares_other": "The file is removed from the volume, and its {{count}} active shares end. This can't be undone.",
     "sharesCount_one": "{{count}} share",
-    "sharesCount_other": "{{count}} shares"
+    "sharesCount_other": "{{count}} shares",
+    "downloads": "Downloads"
   },
   "shares": {
     "title": "Shares",
@@ -159,7 +160,23 @@
     "picked_one": "{{count}} file · {{size}}",
     "picked_other": "{{count}} files · {{size}}",
     "nFiles_one": "{{count}} file",
-    "nFiles_other": "{{count}} files"
+    "nFiles_other": "{{count}} files",
+    "recap": {
+      "open": "Recap of {{name}}",
+      "title": "{{name}}: recap",
+      "description": "What its recipients did with it. A download counts once a recipient has every byte of the file.",
+      "visits": "Visits",
+      "downloads": "Downloads",
+      "sent": "Sent",
+      "speed": "Average speed",
+      "perSecond": "{{size}}/s",
+      "sending": "Time sending",
+      "last": "Last download",
+      "never": "Never",
+      "downloading_one": "{{count}} download under way",
+      "downloading_other": "{{count}} downloads under way",
+      "files": "Files"
+    }
   },
   "activity": {
     "title": "Activity",
