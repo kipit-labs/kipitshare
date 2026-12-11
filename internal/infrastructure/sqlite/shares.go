@@ -297,3 +297,31 @@ func (s *Store) ListEvents(ctx context.Context, before string, limit int) ([]dom
 	}
 	return out, mapErr(err)
 }
+
+func (s *Store) UpdateShare(ctx context.Context, sh, was domain.Share, events ...domain.Event) error {
+	return mapErr(s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		q := tx.NewUpdate().Model((*shareRow)(nil)).
+			Set("display_name = ?, password_hash = ?, password = ?", sh.DisplayName, sh.PasswordHash, sh.Password).
+			Set("max_downloads = ?, expires_at = ?, delete_file_on_end = ?", sh.MaxDownloads, stamp(sh.ExpiresAt), sh.DeleteFileOnEnd).
+			Set("failed_attempts = ?, locked_at = ?", sh.FailedAttempts, tsp(sh.LockedAt)).
+			Set("ended_at = ?, end_reason = ?", tsp(sh.EndedAt), string(sh.EndReason)).
+			Where("id = ? AND downloads = ?", sh.ID, was.Downloads)
+		if was.EndedAt == nil {
+			q = q.Where("ended_at IS NULL")
+		} else {
+			q = q.Where("ended_at IS NOT NULL")
+		}
+		if err := affected(q.Exec(ctx)); err != nil {
+			if domain.IsKind(err, domain.ErrNotFound) {
+				return domain.ErrConflict // counted or ended meanwhile
+			}
+			return err
+		}
+		for _, e := range events {
+			if err := event(ctx, tx, e); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+}

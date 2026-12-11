@@ -176,6 +176,23 @@
       "downloading_one": "{{count}} download under way",
       "downloading_other": "{{count}} downloads under way",
       "files": "Files"
+    },
+    "edit": {
+      "open": "Edit {{name}}",
+      "title": "Edit {{name}}",
+      "description": "Its link stays the same. What you leave as it is keeps its value.",
+      "reopen": "This share has ended. Allow more downloads or give it a new end to open its link again.",
+      "keepPassword": "Keep",
+      "newPassword": "New",
+      "noPassword": "None",
+      "passwordField": "New password",
+      "limit": "Limit the downloads",
+      "soFar_one": "{{count}} download so far",
+      "soFar_other": "{{count}} downloads so far",
+      "keepEnd": "Keep",
+      "inDays_one": "In {{count}} day",
+      "inDays_other": "In {{count}} days",
+      "save": "Save"
     }
   },
   "activity": {
@@ -198,7 +215,8 @@
       "ended": "{{name}} ended",
       "wrong_password": "Wrong password for {{name}}",
       "locked": "{{name}} locked after too many wrong passwords",
-      "password_viewed": "Password of {{name}} seen by {{who}}"
+      "password_viewed": "Password of {{name}} seen by {{who}}",
+      "edited": "{{name}} changed by {{who}}"
     },
     "reason": {
       "limit": "limit reached",
@@ -257,7 +275,9 @@
     "invalid_token": "No such API token, or it was revoked.",
     "invalid_token_name": "A token's name is 1 to 64 characters.",
     "token_forbidden": "An API token can't do this: it reaches files, uploads, shares and the status only.",
-    "not_your_share": "Only the share's creator and the admins can see its password.",
-    "password_not_kept": "This password is gone: it's forgotten once the share ends, and older shares never kept it."
+    "not_your_share": "Only the share's creator and the admins can see its password or change it.",
+    "password_not_kept": "This password is gone: it's forgotten once the share ends, and older shares never kept it.",
+    "share_over": "A revoked share, or one whose files were deleted, can't be changed. Make a new one.",
+    "share_changed": "A download was counted while you were changing the share. Try again."
   }
 }

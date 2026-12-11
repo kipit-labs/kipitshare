@@ -34,7 +34,7 @@ var (
 	ErrWrongPassword   = domain.Coded(domain.ErrUnauthorized, "wrong_password", "wrong password")
 	ErrRateLimited     = domain.Coded(domain.ErrLimited, "rate_limited", "too many wrong passwords: try again in a minute")
 	ErrBusy            = domain.Coded(domain.ErrUnavailable, "busy", "too many requests at once: try again shortly")
-	ErrNotYourShare    = domain.Coded(domain.ErrForbidden, "not_your_share", "only the share's creator and the admins see its password")
+	ErrNotYourShare    = domain.Coded(domain.ErrForbidden, "not_your_share", "only the share's creator and the admins see its password or change it")
 	ErrPasswordNotKept = domain.Coded(domain.ErrConflict, "password_not_kept", "the password of an ended share, or of one made "+
 		"before kipitshare kept them, is gone")
 )
@@ -86,7 +86,7 @@ type New struct {
 // Create makes a share of a library file by owner.
 func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share, error) {
 	now := s.clock.Now()
-	end, err := ends(n, now)
+	end, err := ends(n.ExpiresAt, n.ExpiresIn, now)
 	switch {
 	case err != nil:
 		return domain.Share{}, err
@@ -94,8 +94,7 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 		return domain.Share{}, invalid("maxDownloads")
 	case len(n.Password) > maxPassword:
 		return domain.Share{}, invalid("password")
-	case len(n.DisplayName) > 255 || !utf8.ValidString(n.DisplayName) ||
-		strings.ContainsFunc(n.DisplayName, func(r rune) bool { return r < 0x20 || r == 0x7f }):
+	case !validName(n.DisplayName):
 		return domain.Share{}, invalid("displayName")
 	}
 	files, err := s.files(ctx, n)
@@ -210,16 +209,21 @@ func (s *Service) Password(ctx context.Context, id, viewer string) (string, erro
 		Detail: u.Name, At: now})
 }
 
-// ends is when a new share ends: one of its end date and its life, after now and within a year.
-func ends(n New, now time.Time) (time.Time, error) {
+// validName is whether name may be a share's display name.
+func validName(name string) bool {
+	return len(name) <= 255 && utf8.ValidString(name) && !strings.ContainsFunc(name, func(r rune) bool { return r < 0x20 || r == 0x7f })
+}
+
+// ends is when a share ends: one of its end date at and its life in seconds, after now and within a year.
+func ends(at *time.Time, in *int64, now time.Time) (time.Time, error) {
 	var end time.Time
 	switch {
-	case (n.ExpiresAt == nil) == (n.ExpiresIn == nil):
+	case (at == nil) == (in == nil):
 		return end, invalid("expiresAt")
-	case n.ExpiresAt != nil:
-		end = n.ExpiresAt.UTC()
-	case *n.ExpiresIn > 0 && *n.ExpiresIn <= int64(maxLife/time.Second):
-		end = now.Add(time.Duration(*n.ExpiresIn) * time.Second)
+	case at != nil:
+		end = at.UTC()
+	case *in > 0 && *in <= int64(maxLife/time.Second):
+		end = now.Add(time.Duration(*in) * time.Second)
 	default:
 		return end, invalid("expiresIn")
 	}

@@ -148,6 +148,7 @@ const (
 	EventWrongPassword  EventKind = "wrong_password"
 	EventLocked         EventKind = "locked"
 	EventPasswordViewed EventKind = "password_viewed" // Detail is who saw it
+	EventEdited         EventKind = "edited"          // Detail is who changed it
 )
 
 // Event is one line of the activity log. The store writes it with the change it records.
@@ -176,6 +177,9 @@ type ShareRepository interface {
 	EndShare(ctx context.Context, id string, reason EndReason, at time.Time) error
 	// EndExpired ends every share whose end date is before now.
 	EndExpired(ctx context.Context, now time.Time) error
+	// UpdateShare writes what an edit changes of sh (name, password, limit, end date, "delete file", lock, end) with
+	// events, unless its downloads or whether it ended changed since sh was read: domain.ErrConflict then.
+	UpdateShare(ctx context.Context, sh Share, was Share, events ...Event) error
 	// FailPassword counts a wrong password on share id, from ip, and locks it at LockAfter; whether it is locked now.
 	FailPassword(ctx context.Context, id, ip string, at time.Time) (bool, error)
 	// FilesToDelete are the files to delete at now: no share of theirs is still on, no session of them is live, and

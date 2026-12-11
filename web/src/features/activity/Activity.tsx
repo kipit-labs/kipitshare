@@ -8,6 +8,7 @@ import {
   FolderInput,
   KeyRound,
   Lock,
+  Pencil,
   Trash2,
   Upload,
   type LucideIcon,
@@ -35,6 +36,7 @@ const icons: Record<EventKind, LucideIcon> = {
   wrong_password: KeyRound,
   locked: Lock,
   password_viewed: Eye,
+  edited: Pencil,
 };
 
 /** The events about a share; the others are about a file. */

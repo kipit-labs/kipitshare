@@ -140,3 +140,46 @@ test.describe("in French", () => {
     await page.context().close();
   });
 });
+
+// A share ends at its limit while more people need it: the owner edits it, allows 3 downloads, and its link opens
+// again for a new recipient; the activity log says who changed it.
+test("a share ended at its limit opens again once edited", async ({ admin, browser, baseURL, phone, errors }, info) => {
+  const name = `concert-${info.project.name}-${info.repeatEachIndex}-${Date.now()}.mp4`;
+  const fileId = await upload(baseURL, name);
+  const api = await adminAPI(baseURL);
+  const res = await api.post("/api/v1/shares", { data: { fileId, maxDownloads: 1, expiresIn: 86400, deleteFileOnEnd: false } });
+  expect(res.status()).toBe(201);
+  const { url } = await res.json();
+  await api.dispose();
+
+  const first = await recipient(browser, baseURL, phone, errors);
+  await first.goto(new URL(url).pathname);
+  const download = first.waitForEvent("download");
+  await first.getByRole("button", { name: "Download" }).click();
+  await (await download).path();
+  await first.context().close();
+
+  await admin.goto("/");
+  await navTo(admin, "Shares");
+  await admin.getByRole("radio", { name: /^Ended/ }).click();
+  await expect(item(admin, phone, name)).toContainText("Ended · limit reached");
+  await item(admin, phone, name).getByRole("button", { name: `Edit ${name}` }).click();
+  const dialog = admin.getByRole("dialog", { name: `Edit ${name}` });
+  await expect(dialog.getByText("This share has ended.", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("switch", { name: "Limit the downloads" })).toBeChecked();
+  const count = dialog.getByLabel("Number of downloads");
+  await expect(dialog.getByText("1 download so far")).toBeVisible();
+  await count.fill("3");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await admin.getByRole("radio", { name: /^Active/ }).click();
+  await expect(item(admin, phone, name)).toContainText("1 of 3");
+
+  const next = await recipient(browser, baseURL, phone, errors);
+  expect((await next.goto(new URL(url).pathname))?.status()).toBe(200);
+  await expect(next.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await next.context().close();
+
+  await navTo(admin, "Activity");
+  await expect(item(admin, phone, `${name} changed by `)).toBeVisible();
+});

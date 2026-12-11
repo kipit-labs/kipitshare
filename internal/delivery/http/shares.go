@@ -122,6 +122,19 @@ func (a *API) mountShares(mux *http.ServeMux, sh *shares.Service) {
 		w.Header().Set("Cache-Control", "no-store")
 		a.reply(w, http.StatusOK, map[string]string{"password": p}, err)
 	})
+	mux.HandleFunc("PATCH /api/v1/shares/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var e shares.Edit
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&e); err != nil {
+			a.fail(w, fmt.Errorf("%w: %w", domain.ErrInvalid, err))
+			return
+		}
+		s, err := sh.Edit(r.Context(), r.PathValue("id"), a.owner(r), e)
+		if err != nil {
+			a.fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, viewShare(s, sh.URL(s.ID), sh.Now(), sh.Serving()[s.ID]))
+	})
 	mux.HandleFunc("DELETE /api/v1/shares/{id}", func(w http.ResponseWriter, r *http.Request) {
 		a.reply(w, http.StatusNoContent, nil, sh.Revoke(r.Context(), r.PathValue("id")))
 	})

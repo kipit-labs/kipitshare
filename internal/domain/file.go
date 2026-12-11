@@ -23,6 +23,7 @@ type File struct {
 	Origin    Origin     `json:"origin"`
 	CreatedAt time.Time  `json:"createdAt"`
 	MissingAt *time.Time `json:"missingAt,omitempty"` // gone from the volume since; nil while it is there
+	DeletedAt *time.Time `json:"-"`                   // deleted from the library: only an ended share still names it
 	Shares    int        `json:"shares"`              // its shares not ended, in ListFiles only
 	Downloads int        `json:"downloads"`           // its whole downloads through any share, in ListFiles only
 }
