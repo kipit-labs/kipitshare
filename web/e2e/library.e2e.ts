@@ -56,6 +56,15 @@ test("an upload pauses, resumes after a reload, and lands in the library", async
   // a table row on desktops, a card on phones
   await expect(page.getByRole(phone ? "listitem" : "row").filter({ hasText: name })).toContainText(/3\.1 MB.*Upload/);
 
+  // the filter keeps the files whose name holds the text, case aside
+  const filter = page.getByRole("searchbox", { name: "Filter by name" });
+  await filter.fill(name.toUpperCase());
+  await expect(del).toBeVisible();
+  await filter.fill(`${name} and more`);
+  await expect(page.getByText("No file matches this name.")).toBeVisible();
+  await expect(del).toBeHidden();
+  await filter.clear();
+
   await del.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(del).toBeHidden();

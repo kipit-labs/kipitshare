@@ -72,6 +72,7 @@ var ownRoutes = map[string]access{
 	"GET /api/v1/files":                member,
 	"POST /api/v1/files":               member,
 	"DELETE /api/v1/files/{id}":        member,
+	"DELETE /api/v1/folders":           member,
 	"OPTIONS /api/v1/uploads":          member,
 	"GET /api/v1/uploads":              member,
 	"POST /api/v1/uploads":             member,

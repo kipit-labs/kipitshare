@@ -44,8 +44,10 @@ phone-first card that stays a card on a desktop.
   active shares, files, space used and free on `/data`.
 - **Admin, phone (390×844)** — kipitidy's app shell with the sidebar in a sheet; tables become rows of cards (name,
   size, badges, a ⋯ menu); dialogs become bottom sheets (`responsive-sheet`).
-- **Library** — every file: name (its path when in a subfolder), size, Upload or Drop badge, active shares, added,
-  actions Share and Delete; a filter by name. A file gone from the volume shows "Missing" until its shares end. An
+- **Library** — browsed like folders: the open folder's subfolders (files and bytes under each) then its files, a path
+  back up, the folder in the address (`?in=films/old reels`) so back and reload keep it. Each file: name, size, Upload
+  or Drop badge, active shares, added, actions Share and Delete; a filter by name searches the open folder and the ones
+  under it, each result saying where it is. A file gone from the volume shows "Missing" until its shares end. An
   Upload button, and on a desktop a drop zone over the whole page. Uploads in progress sit above the table: name,
   progress, speed, time left, pause, resume, cancel. The picker, the drop zones and the upload rows are kipitidy's
   `FilePicker` and `UploadRow` (see Build order), the transport (tus) is kipitshare's. Reloaded mid-upload, the page lists the unfinished ones and asks
@@ -108,6 +110,8 @@ phone-first card that stays a card on a desktop.
   place keeps the size it was listed with (both noted as `shortcut:` in the scan). Nothing crashes on a file vanishing mid-download: the open handle keeps serving it, the next request 404s.
 - **Delete** (admin or API): removes the file from the volume, uploaded or dropped, and ends its shares
   (`file_deleted`).
+- **Delete a folder** (admin or API): each listed file under it goes as above, then the folders left empty; a file
+  still being copied in (not listed yet) stays, and so does its folder.
 
 ### Shares
 - **id:** 128 random bits, base64url, 22 characters; it is the link (`{KIPITSHARE_PUBLIC_URL}/d/{id}`).
@@ -301,6 +305,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, mtime, origin, createdAt, missingAt?}` (`shares`: 0, a new file has none); a body cut short leaves nothing |
 | GET | `/api/v1/files` | every file not deleted, missing ones flagged; `shares` is how many of its shares haven't ended, `downloads` its whole downloads through any share |
 | DELETE | `/api/v1/files/{id}` | deletes the file from the volume and ends its shares; `204` |
+| DELETE | `/api/v1/folders?path=` | deletes every listed file under the folder as above, then its folders left empty; files not listed yet stay, with their folders; `204`, `404` when it holds no listed file |
 | OPTIONS | `/api/v1/uploads` | tus discovery: `Tus-Version: 1.0.0`, `Tus-Extension: creation,termination`, `Tus-Max-Size` (free space) |
 | POST | `/api/v1/uploads` | tus creation: `Upload-Length`, `Upload-Metadata: filename <base64>` → `201`, `Location: /api/v1/uploads/{id}` |
 | HEAD | `/api/v1/uploads/{id}` | `Upload-Offset`, `Upload-Length`, and `Kipitshare-Chunk-Max`: the most a PATCH may carry |

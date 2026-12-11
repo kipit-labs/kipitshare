@@ -36,7 +36,8 @@ func (v brokenVol) List() ([]domain.Entry, error) {
 	}
 	return v.vol.List()
 }
-func (v brokenVol) Remove(p string) error { return v.vol.Remove(p) }
+func (v brokenVol) Remove(p string) error  { return v.vol.Remove(p) }
+func (v brokenVol) Prune(dir string) error { return v.vol.Prune(dir) }
 func (v brokenVol) Incoming() ([]string, error) {
 	if err := v.fail("Incoming"); err != nil {
 		return nil, err

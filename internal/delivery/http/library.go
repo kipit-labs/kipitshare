@@ -65,6 +65,10 @@ func (a *API) mountLibrary(mux *http.ServeMux, lib *library.Service, chunkMax in
 	mux.HandleFunc("DELETE /api/v1/files/{id}", func(w http.ResponseWriter, r *http.Request) {
 		a.reply(w, http.StatusNoContent, nil, lib.Delete(r.Context(), r.PathValue("id")))
 	})
+	// A folder of the library, ?path=films/old reels: its files and its shares go, then its folders left empty.
+	mux.HandleFunc("DELETE /api/v1/folders", func(w http.ResponseWriter, r *http.Request) {
+		a.reply(w, http.StatusNoContent, nil, lib.DeleteFolder(r.Context(), r.URL.Query().Get("path")))
+	})
 
 	mux.HandleFunc("OPTIONS /api/v1/uploads", func(w http.ResponseWriter, _ *http.Request) {
 		h := tus(w)

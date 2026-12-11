@@ -84,4 +84,21 @@ func TestJourneySeveralFiles(t *testing.T) {
 		t.Errorf("counted again: %+v", s)
 	}
 	want(t, "next recipient", app.recipient(t).raw("POST", d+"/unlock", nil, nil), http.StatusNotFound, "not_found")
+
+	// The folder is deleted whole: its files, its shares with them, its folders; then it is no more.
+	want(t, "share again", adm.do("POST", "/api/v1/shares", map[string]any{"folder": "Holidays/day1", "expiresIn": 3600},
+		&sh), http.StatusCreated)
+	want(t, "delete the folder", adm.do("DELETE", "/api/v1/folders?path=Holidays", nil, nil), http.StatusNoContent)
+	if s := adm.shares("ended")[sh.ID]; s.EndReason != "file_deleted" {
+		t.Errorf("its share: %+v", s)
+	}
+	for p := range adm.library() {
+		if strings.HasPrefix(p, "Holidays/") {
+			t.Errorf("%s still listed", p)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(lib, "Holidays")); !os.IsNotExist(err) {
+		t.Errorf("the folder is still on the disk: %v", err)
+	}
+	want(t, "deleted twice", adm.do("DELETE", "/api/v1/folders?path=Holidays", nil, nil), http.StatusNotFound, "not_found")
 }

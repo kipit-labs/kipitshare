@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -101,6 +102,41 @@ func (v *Volume) Remove(p string) error {
 }
 
 // Open opens a library file to read, as an *os.File: sent from it, a response goes out by sendfile.
+// Prune removes dir and the folders under it that are empty, deepest first: one still holding anything stays, and so
+// do the folders above it. A symlink is never followed, nor removed.
+func (v *Volume) Prune(dir string) error {
+	dir, err := local(dir)
+	if err != nil {
+		return err
+	}
+	fi, err := v.lib.Lstat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil && strings.Contains(err.Error(), "escapes from parent"):
+		return domain.ErrNotFound
+	case err != nil:
+		return err
+	case !fi.IsDir():
+		return nil
+	}
+	var dirs []string
+	// WalkDir goes in lexical order, a folder before what it holds: backwards, each folder comes after its content
+	_ = fs.WalkDir(v.lib.FS(), dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			dirs = append(dirs, p)
+		}
+		return nil
+	})
+	for _, d := range slices.Backward(dirs) {
+		err := v.lib.Remove(d)
+		if err != nil && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
 func (v *Volume) Open(p string) (domain.Content, error) {
 	p, err := local(p)
 	if err != nil {

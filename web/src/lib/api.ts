@@ -159,6 +159,7 @@ export const api = {
   authState: () => request<AuthState>("/auth/state"),
   files: () => request<LibraryFile[]>("/v1/files"),
   deleteFile: (id: string) => request<void>(`/v1/files/${id}`, { method: "DELETE" }),
+  deleteFolder: (path: string) => request<void>(`/v1/folders?${new URLSearchParams({ path })}`, { method: "DELETE" }),
   uploads: () => request<PendingUpload[]>("/v1/uploads"),
   cancelUpload: (id: string) => request<void>(`/v1/uploads/${id}`, { method: "DELETE" }),
   shares: () => request<Share[]>("/v1/shares?state=all"),

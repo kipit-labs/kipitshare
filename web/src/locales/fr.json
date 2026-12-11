@@ -50,7 +50,6 @@
     "added": "Ajouté",
     "actions": "Actions",
     "missing": "Manquant",
-    "root": "Racine de la bibliothèque",
     "from": {
       "upload": "Envoi",
       "drop": "Dépôt"
@@ -67,7 +66,19 @@
     "sharesCount_one": "{{count}} partage",
     "sharesCount_many": "{{count}} partages",
     "sharesCount_other": "{{count}} partages",
-    "downloads": "Téléchargements"
+    "downloads": "Téléchargements",
+    "filter": "Filtrer par nom",
+    "noMatch": "Aucun fichier ne correspond à ce nom.",
+    "share": "Partager",
+    "folderCount_one": "{{count}} fichier",
+    "folderCount_many": "{{count}} fichiers",
+    "folderCount_other": "{{count}} fichiers",
+    "emptyFolder": "Ce dossier ne contient plus rien.",
+    "path": "Chemin du dossier",
+    "here": "Ce dossier",
+    "deleteFolder_one": "Son fichier est supprimé du volume, et les partages qui le contiennent prennent fin. C'est définitif.",
+    "deleteFolder_many": "Ses {{count}} fichiers sont supprimés du volume, et les partages qui en contiennent prennent fin. C'est définitif.",
+    "deleteFolder_other": "Ses {{count}} fichiers sont supprimés du volume, et les partages qui en contiennent prennent fin. C'est définitif."
   },
   "shares": {
     "title": "Partages",

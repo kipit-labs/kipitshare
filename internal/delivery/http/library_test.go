@@ -205,6 +205,12 @@ func TestStreamingPost(t *testing.T) {
 	if len(listFiles(t, a, ana)) != 0 {
 		t.Error("deleted file still listed")
 	}
+	// a folder holding no listed file, the root and a path out of the library are all the same 404
+	for _, q := range []string{"?path=films", "?path=", "", "?path=..%2F..", "?path=%2Fetc"} {
+		if w := do(a, "DELETE", "/api/v1/folders"+q, "", ana, ""); w.Code != http.StatusNotFound || code(t, w) != "not_found" {
+			t.Errorf("delete folder %q: %d %s", q, w.Code, w.Body)
+		}
+	}
 }
 
 func apiLib(a *API) *library.Service {
@@ -258,6 +264,7 @@ func (sinkChunk) Close() error { return nil }
 
 func (s *sink) List() ([]domain.Entry, error)  { return nil, nil }
 func (s *sink) Remove(string) error            { return nil }
+func (s *sink) Prune(string) error             { return nil }
 func (s *sink) Incoming() ([]string, error)    { return nil, nil }
 func (s *sink) RemoveIncoming(id string) error { delete(s.size, id); return nil }
 func (s *sink) Free() (int64, error)           { return 1 << 50, nil }

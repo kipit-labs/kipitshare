@@ -74,6 +74,31 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	return s.repo.DeleteFile(ctx, id, s.clock.Now())
 }
 
+// DeleteFolder deletes every listed file under folder, in its subfolders too, as Delete does, then the folders left
+// empty. A file not listed yet (a copy still under way) stays, and so does its folder. A folder with no listed file
+// is ErrNotFound.
+func (s *Service) DeleteFolder(ctx context.Context, folder string) error {
+	folder = strings.Trim(folder, "/")
+	files, err := s.repo.ListFiles(ctx)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, f := range files {
+		if folder == "" || !strings.HasPrefix(f.Path, folder+"/") {
+			continue
+		}
+		if err := s.Delete(ctx, f.ID); err != nil {
+			return err
+		}
+		n++
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return s.vol.Prune(folder)
+}
+
 // validName is whether name can be an upload's: a base name, not hidden.
 func validName(name string) bool {
 	return name != "" && len(name) <= 255 && utf8.ValidString(name) && !strings.HasPrefix(name, ".") &&
