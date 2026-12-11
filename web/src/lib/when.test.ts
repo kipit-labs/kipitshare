@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { relative } from "./when";
+import { duration, relative } from "./when";
 
 const now = new Date("2026-12-05T09:00:00Z");
 const at = (ms: number) => new Date(now.getTime() + ms);
@@ -15,5 +15,14 @@ describe("relative", () => {
   });
   it("says now under a minute", () => {
     expect(relative(at(20_000), now, "en")).toBe("now");
+  });
+});
+
+describe("duration", () => {
+  it("gives the two largest units", () => {
+    expect(duration(3_600_000 + 5 * 60_000 + 7_000, "en")).toBe("1 hr, 5 min");
+    expect(duration(2 * 3_600_000 + 9_000, "en")).toBe("2 hr");
+    expect(duration(40_000, "en")).toBe("40 sec");
+    expect(duration(0, "en")).toBe("0 sec");
   });
 });

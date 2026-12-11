@@ -99,6 +99,23 @@ func TestJourneyConverter(t *testing.T) {
 	if r := ana.raw("GET", d+"/file", nil, nil); r.status != http.StatusOK || string(r.body) != "0123456789" {
 		t.Fatalf("download: %d %q", r.status, r.body)
 	}
+	// The share's recap and the library count the download.
+	var recaps []struct {
+		Files []struct{ Downloads int }
+		Recap struct {
+			Visits     int
+			BytesSent  int64
+			LastSentAt *time.Time
+		}
+	}
+	want(t, "recap", adm.do("GET", "/api/v1/shares", nil, &recaps), http.StatusOK)
+	if got := recaps[0]; len(recaps) != 1 || got.Recap.Visits != 1 || got.Recap.BytesSent != 10 || got.Recap.LastSentAt == nil ||
+		len(got.Files) != 1 || got.Files[0].Downloads != 1 {
+		t.Errorf("recap: %+v", recaps)
+	}
+	if f := bot.library()["film.mp4"]; f.Downloads != 1 {
+		t.Errorf("the library's count: %+v", f)
+	}
 	// Ended at its limit, but downloaded a moment ago: a resume may follow, the app stays up. The header's count, the
 	// shares active now, is down already.
 	app.clock.add(14 * time.Minute)

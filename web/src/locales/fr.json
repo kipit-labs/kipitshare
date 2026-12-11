@@ -66,7 +66,8 @@
     "deleteShares_other": "Le fichier est supprimé du volume, et ses {{count}} partages actifs se terminent. C'est définitif.",
     "sharesCount_one": "{{count}} partage",
     "sharesCount_many": "{{count}} partages",
-    "sharesCount_other": "{{count}} partages"
+    "sharesCount_other": "{{count}} partages",
+    "downloads": "Téléchargements"
   },
   "shares": {
     "title": "Partages",
@@ -170,7 +171,24 @@
     "picked_other": "{{count}} fichiers · {{size}}",
     "nFiles_one": "{{count}} fichier",
     "nFiles_many": "{{count}} fichiers",
-    "nFiles_other": "{{count}} fichiers"
+    "nFiles_other": "{{count}} fichiers",
+    "recap": {
+      "open": "Bilan de {{name}}",
+      "title": "{{name}} : bilan",
+      "description": "Ce que ses destinataires en ont fait. Un téléchargement compte une fois que le destinataire a reçu tout le fichier.",
+      "visits": "Visites",
+      "downloads": "Téléchargements",
+      "sent": "Envoyé",
+      "speed": "Débit moyen",
+      "perSecond": "{{size}}/s",
+      "sending": "Durée d’envoi",
+      "last": "Dernier téléchargement",
+      "never": "Jamais",
+      "downloading_one": "{{count}} téléchargement en cours",
+      "downloading_many": "{{count}} de téléchargements en cours",
+      "downloading_other": "{{count}} téléchargements en cours",
+      "files": "Fichiers"
+    }
   },
   "activity": {
     "title": "Activité",

@@ -86,34 +86,62 @@ func (g *gate) do(ctx context.Context, f func()) error {
 	return nil
 }
 
-// slots caps the requests served at once, per session and in all.
+// slots caps the requests served at once, per session and in all, and keeps how long each session has been sending.
 type slots struct {
 	mu         sync.Mutex
 	per, total int
-	busy       map[string]int
+	busy       map[string]*sending // by session
 	all        int
 }
 
-func newSlots(per, total int) *slots { return &slots{per: per, total: total, busy: map[string]int{}} }
+// sending is a session's requests under way: how many, for which share, since when one runs.
+type sending struct {
+	n     int
+	share string
+	since time.Time
+}
 
-// take holds a slot of session id; release gives it back. False when none is free.
-func (s *slots) take(id string) (release func(), ok bool) {
+func newSlots(per, total int) *slots {
+	return &slots{per: per, total: total, busy: map[string]*sending{}}
+}
+
+// take holds a slot of session id, of share, at now; release gives it back at its now and returns how long the session
+// was sending when this was its last request running, 0 otherwise or when called again. False when no slot is free.
+func (s *slots) take(id, share string, now time.Time) (release func(time.Time) time.Duration, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.busy[id] >= s.per || s.all >= s.total {
+	b := s.busy[id]
+	if b != nil && b.n >= s.per || s.all >= s.total {
 		return nil, false
 	}
-	s.busy[id]++
+	if b == nil {
+		b = &sending{share: share, since: now}
+		s.busy[id] = b
+	}
+	b.n++
 	s.all++
 	var once sync.Once
-	return func() {
+	return func(now time.Time) (d time.Duration) {
 		once.Do(func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.all--
-			if s.busy[id]--; s.busy[id] == 0 {
+			if b.n--; b.n == 0 {
 				delete(s.busy, id)
+				d = max(now.Sub(b.since), 0)
 			}
 		})
+		return d
 	}, true
+}
+
+// perShare is how many requests send each share's files now, by share.
+func (s *slots) perShare() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]int, len(s.busy))
+	for _, b := range s.busy {
+		out[b.share] += b.n
+	}
+	return out
 }

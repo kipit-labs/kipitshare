@@ -169,7 +169,7 @@ func TestCounterKeepsReaderFrom(t *testing.T) {
 	if err := os.WriteFile(p, []byte("0123456789"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for rng, want := range map[string]bool{"": true, "bytes=6-": true, "bytes=0-5": false} {
+	for rng, want := range map[string][2]int64{"": {0, 10}, "bytes=6-": {6, 10}, "bytes=0-5": {0, 6}} {
 		f, err := os.Open(p)
 		if err != nil {
 			t.Fatal(err)
@@ -189,8 +189,11 @@ func TestCounterKeepsReaderFrom(t *testing.T) {
 		if _, ok := lr.R.(*os.File); !ok {
 			t.Errorf("%q: the reader under the limit is %T, not the file", rng, lr.R)
 		}
-		if c.complete(10) != want {
-			t.Errorf("%q: complete = %v", rng, !want)
+		if start, end := c.span("GET"); [2]int64{start, end} != want {
+			t.Errorf("%q: span %d-%d, want %v", rng, start, end, want)
+		}
+		if start, end := c.span("HEAD"); end != start {
+			t.Errorf("%q: a HEAD sent %d-%d", rng, start, end)
 		}
 	}
 	if c := (&counter{ResponseWriter: httptest.NewRecorder()}); c.Unwrap() == nil {

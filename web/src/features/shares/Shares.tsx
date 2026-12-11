@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Lock, Plus, Share2 } from "lucide-react";
+import { BarChart3, KeyRound, Lock, Plus, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@kipit-labs/kipitidy/badge";
@@ -19,6 +19,7 @@ import { errorMessage } from "@/lib/errors";
 import { dateTime, relative } from "@/lib/when";
 
 import { NewShareDialog, SentDialog } from "./NewShare";
+import { RecapDialog } from "./Recap";
 
 const TABS = ["active", "ended", "all"] as const;
 type Tab = (typeof TABS)[number];
@@ -110,7 +111,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
                 <Ends share={s} now={now} />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
-                <Actions share={s} />
+                <Actions share={s} now={now} />
               </TableCell>
             </TableRow>
           ))}
@@ -124,7 +125,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
                 <div className="truncate font-medium">{s.name}</div>
                 <Shared share={s} className="truncate text-sm text-muted-foreground" />
               </div>
-              <Actions share={s} />
+              <Actions share={s} now={now} />
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <StateBadge share={s} />
@@ -183,7 +184,7 @@ function Ends({ share: s, now }: { share: Share; now: Date }) {
   );
 }
 
-function Actions({ share: s }: { share: Share }) {
+function Actions({ share: s, now }: { share: Share; now: Date }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const me = useMe();
@@ -198,6 +199,15 @@ function Actions({ share: s }: { share: Share }) {
   return (
     <span className="inline-flex items-center gap-1">
       <CopyButton value={s.url} label={t("shares.copyLink", { name: s.name })} />
+      <RecapDialog
+        share={s}
+        now={now}
+        trigger={
+          <Button variant="ghost" size="icon-sm" aria-label={t("shares.recap.open", { name: s.name })}>
+            <BarChart3 />
+          </Button>
+        }
+      />
       {s.password && s.state !== "ended" && (s.createdBy === me.id || isAdmin(me)) && (
         <SentDialog
           share={s}

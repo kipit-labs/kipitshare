@@ -129,8 +129,10 @@ curl -sf -H "Authorization: Bearer $TOKEN" --json "{\"fileId\":\"$id\",\"passwor
 # Several files: "fileIds":["…","…"], or a folder of the library as it is now: "folder":"Holidays".
 ```
 
-`GET /api/v1/status` gives `{activeShares, files, bytes, lockedShares, free, version}`. `activeShares` counts the shares not
-ended, and the ended ones downloaded from in the last 15 minutes (a resume may follow): at 0, nobody needs the app.
+`GET /api/v1/status` gives `{activeShares, downloading, files, bytes, lockedShares, free, version}`. `activeShares` counts
+the shares not ended, the ended ones downloaded from in the last 15 minutes (a resume may follow), and those sending a
+file now, however long ago the download began: at 0, nobody needs the app. `downloading` is the requests sending a file
+now.
 `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
 share is on. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
 

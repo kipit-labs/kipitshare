@@ -25,8 +25,8 @@ async function recipient(browser: Browser, baseURL: string | undefined, isMobile
 const item = (page: Page, phone: boolean, text: string) => page.getByRole(phone ? "listitem" : "row").filter({ hasText: text });
 
 // The owner shares a file from the library with a password and 3 downloads; the recipient opens the link in a fresh
-// browser, gets the password wrong then right, and downloads; the owner sees the count, then revokes the share and the
-// link stops working.
+// browser, gets the password wrong then right, and downloads; the owner sees the count and the recap, then revokes the
+// share and the link stops working.
 test("a file shared with a password is downloaded, counted and revoked", async ({ admin, browser, baseURL, phone, errors }, info) => {
   const name = `film-${info.project.name}-${info.repeatEachIndex}-${Date.now()}.mkv`;
   await upload(baseURL, name);
@@ -84,6 +84,16 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await navTo(admin, "Shares");
   await expect(item(admin, phone, name)).toContainText("1 of 3");
   await expect(item(admin, phone, name)).toContainText("Active");
+  // The recap: one visit, one download of the file, what it sent.
+  await item(admin, phone, name).getByRole("button", { name: `Recap of ${name}` }).click();
+  const recap = admin.getByRole("dialog", { name: `${name}: recap` });
+  await expect(recap.getByRole("term")).toHaveText(["Visits", "Downloads", "Sent", "Average speed", "Time sending", "Last download"]);
+  await expect(recap.getByRole("definition").first()).toHaveText("1");
+  await expect(recap.getByRole("definition").nth(1)).toHaveText("1 of 3");
+  await expect(recap.getByRole("definition").nth(2)).toHaveText(/^[\d.]+ kB$/); // what it sent, parts sent again included
+  await expect(recap.getByRole("region", { name: "Files" }).getByRole("listitem")).toHaveText([new RegExp(`^${name.replaceAll(".", "\\.")}.* kB1 download$`)]);
+  await admin.keyboard.press("Escape");
+  await expect(recap).toBeHidden();
   // The owner gets the link and the password back, and the activity log says so.
   await item(admin, phone, name).getByRole("button", { name: `Show the link and password of ${name}` }).click();
   const again = admin.getByRole("dialog", { name });

@@ -151,11 +151,15 @@ type Download struct {
 	Size    int64
 	ModTime time.Time
 	Content io.ReadSeekCloser // the library file itself when one: a response sends it by sendfile
-	release func()
+	// position is the file in the share, domain.Archive for the archive.
+	position int
+	clock    domain.Clock
+	release  func(time.Time) time.Duration
 }
 
+// Close closes the file and frees its slot, once Sent did not.
 func (d *Download) Close() error {
-	d.release()
+	d.release(d.clock.Now())
 	return d.Content.Close()
 }
 
@@ -176,25 +180,25 @@ func (s *Service) Open(ctx context.Context, id string, n int, token string) (*Do
 	case err != nil:
 		return nil, err
 	}
-	release, ok := s.serving.take(ds.ID)
+	now := s.clock.Now()
+	release, ok := s.serving.take(ds.ID, sh.ID, now)
 	if !ok {
 		return nil, ErrBusy
 	}
-	now := s.clock.Now()
 	expires := now.Add(idle)
 	if last := ds.CreatedAt.Add(life); expires.After(last) {
 		expires = last
 	}
 	if err := s.repo.TouchDownloadSession(ctx, ds.ID, now, expires); err != nil {
-		release()
+		release(now)
 		return nil, err
 	}
 	d, err := s.content(sh, n)
 	if err != nil {
-		release()
+		release(now)
 		return nil, err
 	}
-	d.Share, d.Session, d.release = sh, *ds, release
+	d.Share, d.Session, d.clock, d.release = sh, *ds, s.clock, release
 	return d, nil
 }
 
@@ -205,7 +209,7 @@ func (s *Service) content(sh domain.Share, n int) (*Download, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Download{Name: top(sh.Name()) + ".tar", Size: a.size, ModTime: a.ModTime(), Content: a}, nil
+		return &Download{Name: top(sh.Name()) + ".tar", Size: a.size, ModTime: a.ModTime(), Content: a, position: domain.Archive}, nil
 	}
 	if n == All {
 		n = 0
@@ -222,10 +226,14 @@ func (s *Service) content(sh domain.Share, n int) (*Download, error) {
 		_ = c.Close()
 		return nil, err
 	}
-	return &Download{Name: path.Base(sh.Files[n].Path), Size: st.Size(), ModTime: st.ModTime(), Content: c}, nil
+	return &Download{Name: path.Base(sh.Files[n].Path), Size: st.Size(), ModTime: st.ModTime(), Content: c, position: n}, nil
 }
 
-// Count counts session id's download, once: its response reached the file's last byte. Whether this call counted it.
-func (s *Service) Count(ctx context.Context, id, ip string) (bool, error) {
-	return s.repo.CountDownload(ctx, id, ip, s.clock.Now())
+// Sent records what a response sent of d to ip: bytes in all, of which [start, end) of the file (end == start for
+// none), and frees its slot. It counts the download once the session holds all of the file: whatever order its parts
+// came in, a part sent twice once. Whether it counted the session's download of the share.
+func (s *Service) Sent(ctx context.Context, d *Download, ip string, start, end, bytes int64) (bool, error) {
+	now := s.clock.Now()
+	return s.repo.Sent(ctx, domain.Sent{SessionID: d.Session.ID, ShareID: d.Share.ID, IP: ip, At: now, Position: d.position,
+		Size: d.Size, Files: len(d.Share.Files), Start: start, End: end, Bytes: bytes, Sending: d.release(now)})
 }

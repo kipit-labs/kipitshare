@@ -94,14 +94,14 @@ func TestShares(t *testing.T) {
 		t.Errorf("a touched session isn't extended: %+v", got)
 	}
 	for i, want := range []bool{true, false, false} {
-		if counted, err := s.CountDownload(ctx, "S1", "198.51.100.7", t0); err != nil || counted != want {
+		if counted, err := sendAll(ctx, s, "S1", "abc", t0); err != nil || counted != want {
 			t.Fatalf("count %d: %v %v", i, counted, err)
 		}
 	}
 	if sh, _ = s.GetShare(ctx, "abc"); sh.Downloads != 1 || sh.EndedAt != nil {
 		t.Fatalf("after one: %+v", sh)
 	}
-	if counted, _ := s.CountDownload(ctx, "S2", "198.51.100.8", t0.Add(time.Minute)); !counted {
+	if counted, _ := sendAll(ctx, s, "S2", "abc", t0.Add(time.Minute)); !counted {
 		t.Fatal("second session not counted")
 	}
 	if sh, _ = s.GetShare(ctx, "abc"); sh.Downloads != 2 || sh.EndedAt == nil || sh.EndReason != domain.EndLimit || sh.State(t0) != domain.StateEnded {
@@ -186,7 +186,7 @@ func TestEndingAndDeleting(t *testing.T) {
 			t.Errorf("%s has %d shares", f.ID, f.Shares)
 		}
 	}
-	if n, _ := s.ActiveShares(ctx, t0, t0); n != 6 {
+	if n, _ := s.ActiveShares(ctx, t0, t0, nil); n != 6 {
 		t.Errorf("active at the start: %d", n)
 	}
 	if files, _ := s.FilesToDelete(ctx, t0); len(files) != 0 {
@@ -228,8 +228,12 @@ func TestEndingAndDeleting(t *testing.T) {
 	if err := s.TouchDownloadSession(ctx, "B", later, later.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := s.ActiveShares(ctx, later, later.Add(-15*time.Minute)); n != 2 {
+	if n, _ := s.ActiveShares(ctx, later, later.Add(-15*time.Minute), nil); n != 2 {
 		t.Errorf("active later: %d, want del and busy", n)
+	}
+	// And one sending a file now, however long ago its request began.
+	if n, _ := s.ActiveShares(ctx, later, later.Add(-15*time.Minute), []string{"go", "busy"}); n != 3 {
+		t.Errorf("active with go sending: %d, want del, busy and go", n)
 	}
 
 	if err := s.DeleteFile(ctx, "DEL", later); err != nil {
@@ -280,9 +284,9 @@ func TestSharesStoreFailures(t *testing.T) {
 		"listFiles": func() error { _, err := s.ListFiles(ctx); return err }(),
 		"list":      func() error { _, err := s.ListShares(ctx); return err }(),
 		"fail":      func() error { _, err := s.FailPassword(ctx, "sh", "", t0); return err }(),
-		"count":     func() error { _, err := s.CountDownload(ctx, "d", "", t0); return err }(),
+		"sent":      func() error { _, err := sendAll(ctx, s, "d", "sh", t0); return err }(),
 		"toDelete":  func() error { _, err := s.FilesToDelete(ctx, t0); return err }(),
-		"active":    func() error { _, err := s.ActiveShares(ctx, t0, t0); return err }(),
+		"active":    func() error { _, err := s.ActiveShares(ctx, t0, t0, nil); return err }(),
 		"events":    func() error { _, err := s.ListEvents(ctx, "", 1); return err }(),
 		"get":       func() error { _, err := s.DownloadSession(ctx, "sh", "h", t0); return err }(),
 	} {
@@ -316,7 +320,7 @@ func TestSeveralFiles(t *testing.T) {
 	if sh, _ := s.GetShare(ctx, "both"); sh.State(t0) != domain.StateMissing {
 		t.Errorf("a file missing: %s", sh.State(t0))
 	}
-	if n, _ := s.ActiveShares(ctx, t0, t0); n != 1 {
+	if n, _ := s.ActiveShares(ctx, t0, t0, nil); n != 1 {
 		t.Errorf("active with a file missing: %d", n)
 	}
 	if err := s.SetMissing(ctx, "A", nil); err != nil {

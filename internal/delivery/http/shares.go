@@ -28,7 +28,18 @@ type shareView struct {
 	CreatedAt       time.Time         `json:"createdAt"`
 	CreatedBy       string            `json:"createdBy,omitempty"` // the user who made it; "" once deleted
 	File            fileRef           `json:"file"`                // the first of its files
-	Files           []fileRef         `json:"files"`               // every file it shares, in order
+	Files           []fileRef         `json:"files"`               // every file it shares, in order, with its downloads
+	Recap           recap             `json:"recap"`
+}
+
+// recap is what a share's recipients did with it.
+type recap struct {
+	Visits      int        `json:"visits"`      // download sessions opened
+	BytesSent   int64      `json:"bytesSent"`   // what its files sent, parts sent again included
+	SendingMs   int64      `json:"sendingMs"`   // how long its sessions were sending
+	Speed       int64      `json:"speed"`       // bytes a second while sending: BytesSent over the sending time; 0 before any
+	LastSentAt  *time.Time `json:"lastSentAt"`  // when it last sent a file
+	Downloading int        `json:"downloading"` // requests sending its files now
 }
 
 // fileRef is a file a share shares.
@@ -38,19 +49,28 @@ type fileRef struct {
 	Size      int64         `json:"size"`
 	Origin    domain.Origin `json:"origin"`
 	MissingAt *time.Time    `json:"missingAt,omitempty"`
+	Downloads int           `json:"downloads"` // whole downloads of it through this share
 }
 
 func refFile(f domain.File) fileRef {
 	return fileRef{ID: f.ID, Path: f.Path, Size: f.Size, Origin: f.Origin, MissingAt: f.MissingAt}
 }
 
-func viewShare(sh domain.Share, url string, now time.Time) shareView {
+// viewShare is sh as the API gives it; downloading its requests sending a file now.
+func viewShare(sh domain.Share, url string, now time.Time, downloading int) shareView {
 	v := shareView{ID: sh.ID, URL: url, Name: sh.Name(), DisplayName: sh.DisplayName, State: sh.State(now),
 		EndReason: sh.Reason(now), Downloads: sh.Downloads, MaxDownloads: sh.MaxDownloads, Password: sh.PasswordHash != "",
 		ExpiresAt: sh.ExpiresAt, EndedAt: sh.EndedAt, DeleteFileOnEnd: sh.DeleteFileOnEnd, FailedAttempts: sh.FailedAttempts,
 		CreatedAt: sh.CreatedAt, CreatedBy: sh.CreatedBy, File: refFile(sh.File), Files: make([]fileRef, len(sh.Files))}
 	for i, f := range sh.Files {
 		v.Files[i] = refFile(f)
+		if i < len(sh.FileDownloads) {
+			v.Files[i].Downloads = sh.FileDownloads[i]
+		}
+	}
+	v.Recap = recap{Visits: sh.Visits, BytesSent: sh.BytesSent, SendingMs: sh.Sending.Milliseconds(), LastSentAt: sh.LastSentAt, Downloading: downloading}
+	if ms := sh.Sending.Milliseconds(); ms > 0 {
+		v.Recap.Speed = sh.BytesSent * 1000 / ms
 	}
 	if v.EndedAt == nil && v.State == domain.StateEnded { // past its end, not swept yet
 		v.EndedAt = &v.ExpiresAt
@@ -71,7 +91,7 @@ func (a *API) mountShares(mux *http.ServeMux, sh *shares.Service) {
 			a.fail(w, err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, viewShare(s, sh.URL(s.ID), sh.Now()))
+		writeJSON(w, http.StatusCreated, viewShare(s, sh.URL(s.ID), sh.Now(), 0))
 	})
 	mux.HandleFunc("GET /api/v1/shares", func(w http.ResponseWriter, r *http.Request) {
 		filter := shares.Filter(r.URL.Query().Get("state"))
@@ -88,9 +108,9 @@ func (a *API) mountShares(mux *http.ServeMux, sh *shares.Service) {
 			a.fail(w, err)
 			return
 		}
-		now, out := sh.Now(), make([]shareView, len(list))
+		now, serving, out := sh.Now(), sh.Serving(), make([]shareView, len(list))
 		for i, s := range list {
-			out[i] = viewShare(s, sh.URL(s.ID), now)
+			out[i] = viewShare(s, sh.URL(s.ID), now, serving[s.ID])
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
