@@ -78,6 +78,10 @@ func TestLongDownloadKeepsTheAppUp(t *testing.T) {
 	if st, _ := env(a).sh.Status(context.Background()); st.ActiveShares != 0 || st.Downloading != 0 {
 		t.Errorf("once it ended: %+v", st)
 	}
+	if v := byID(listShares(t, a, member(t, a, "ana@b.c", "Ana"), "all"), sh.ID); v.File.Downloads != 2 || v.Files[0].Downloads != 2 ||
+		v.Recap.Visits != 2 || v.Recap.SendingMs != 30*60*1000 || v.Recap.Speed != 0 {
+		t.Errorf("the API's recap: %+v", v)
+	}
 	got := getShare(t, a, sh.ID)
 	if got.Sending != 30*time.Minute || got.BytesSent != 20 || got.Visits != 2 || got.FileDownloads[0] != 2 || got.Downloads != 2 {
 		t.Errorf("recap: sending %v, bytes %d, visits %d, file %v, share %d", got.Sending, got.BytesSent, got.Visits, got.FileDownloads, got.Downloads)
