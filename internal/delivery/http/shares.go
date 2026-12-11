@@ -68,6 +68,9 @@ func viewShare(sh domain.Share, url string, now time.Time, downloading int) shar
 			v.Files[i].Downloads = sh.FileDownloads[i]
 		}
 	}
+	if len(v.Files) > 0 {
+		v.File.Downloads = v.Files[0].Downloads
+	}
 	v.Recap = recap{Visits: sh.Visits, BytesSent: sh.BytesSent, SendingMs: sh.Sending.Milliseconds(), LastSentAt: sh.LastSentAt, Downloading: downloading}
 	if ms := sh.Sending.Milliseconds(); ms > 0 {
 		v.Recap.Speed = sh.BytesSent * 1000 / ms
