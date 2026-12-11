@@ -81,6 +81,7 @@ var ownRoutes = map[string]access{
 	"GET /api/v1/shares":               member,
 	"POST /api/v1/shares":              member,
 	"DELETE /api/v1/shares/{id}":       member,
+	"PATCH /api/v1/shares/{id}":        member,
 	"GET /api/v1/shares/{id}/password": member,
 	"GET /api/v1/status":               member,
 	"GET /api/v1/history":              member,

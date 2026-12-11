@@ -133,7 +133,9 @@ curl -sf -H "Authorization: Bearer $TOKEN" --json "{\"fileId\":\"$id\",\"passwor
 the shares not ended, the ended ones downloaded from in the last 15 minutes (a resume may follow), and those sending a
 file now, however long ago the download began: at 0, nobody needs the app. `downloading` is the requests sending a file
 now.
-`GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
+`PATCH /api/v1/shares/{id}` changes a share after the fact (`displayName`, `password`, `maxDownloads`, `expiresIn` or
+`expiresAt`, `deleteFileOnEnd`; a field left out keeps its value): raising the limit or the end of a share that ended
+at either opens its link again. `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
 share is on. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
 
 ## Split mode

@@ -148,10 +148,10 @@ func TestNewShareRules(t *testing.T) {
 			t.Errorf("%s: %v, want invalid %s", name, err, tc.field)
 		}
 	}
-	if end, err := ends(New{ExpiresIn: &day}, t0); err != nil || !end.Equal(t0.Add(24*time.Hour)) {
+	if end, err := ends(nil, &day, t0); err != nil || !end.Equal(t0.Add(24*time.Hour)) {
 		t.Errorf("a day: %v %v", end, err)
 	}
-	if end, err := ends(New{ExpiresAt: at(t0.Add(maxLife).In(time.FixedZone("x", 3600)))}, t0); err != nil || end.Location() != time.UTC {
+	if end, err := ends(at(t0.Add(maxLife).In(time.FixedZone("x", 3600))), nil, t0); err != nil || end.Location() != time.UTC {
 		t.Errorf("a year, in another zone: %v %v", end, err)
 	}
 }

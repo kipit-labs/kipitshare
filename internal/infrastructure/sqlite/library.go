@@ -28,7 +28,7 @@ type fileRow struct {
 
 func (r fileRow) domain() domain.File {
 	return domain.File{ID: r.ID, Path: r.Path, Size: r.Size, MTime: r.MTime, Origin: domain.Origin(r.Origin), CreatedAt: r.CreatedAt,
-		MissingAt: r.MissingAt, Shares: r.Shares, Downloads: r.Downloads}
+		MissingAt: r.MissingAt, DeletedAt: r.DeletedAt, Shares: r.Shares, Downloads: r.Downloads}
 }
 
 type uploadRow struct {

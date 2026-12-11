@@ -109,6 +109,15 @@ export type NewShare = {
   displayName?: string;
 };
 
+/** A change to a share: a field left out keeps its value; password "" removes it, maxDownloads null is unlimited. */
+export type ShareEdit = {
+  displayName?: string;
+  password?: string;
+  maxDownloads?: number | null;
+  expiresIn?: number;
+  deleteFileOnEnd?: boolean;
+};
+
 /** A resumable upload of the signed-in user's, not whole yet. */
 export type PendingUpload = { id: string; name: string; length: number; offset: number; createdAt: string; updatedAt: string };
 
@@ -120,7 +129,17 @@ export type NewToken = Token & { secret: string };
  * those active now (the header's count); free is what an upload may take. */
 export type Status = { activeShares: number; downloading: number; shares: number; files: number; bytes: number; lockedShares: number; free: number; version: string };
 
-export type EventKind = "upload" | "drop" | "missing" | "delete" | "download" | "ended" | "wrong_password" | "locked" | "password_viewed";
+export type EventKind =
+  | "upload"
+  | "drop"
+  | "missing"
+  | "delete"
+  | "download"
+  | "ended"
+  | "wrong_password"
+  | "locked"
+  | "password_viewed"
+  | "edited";
 
 /** An event of the activity log: shareName and filePath name them as they are now, "" once gone; detail is an ended
  * share's reason. */
@@ -145,6 +164,7 @@ export const api = {
   shares: () => request<Share[]>("/v1/shares?state=all"),
   createShare: (s: NewShare) => request<Share>("/v1/shares", { method: "POST", body: JSON.stringify(s) }),
   sharePassword: (id: string) => request<{ password: string }>(`/v1/shares/${id}/password`),
+  editShare: (id: string, e: ShareEdit) => request<Share>(`/v1/shares/${id}`, { method: "PATCH", body: JSON.stringify(e) }),
   revokeShare: (id: string) => request<void>(`/v1/shares/${id}`, { method: "DELETE" }),
   status: () => request<Status>("/v1/status"),
   activity: (before = "") => request<ActivityEvent[]>(`/v1/history${before && `?before=${encodeURIComponent(before)}`}`),

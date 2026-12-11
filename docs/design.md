@@ -63,7 +63,10 @@ phone-first card that stays a card on a desktop.
   share's row while it is on; each view goes in the activity log.
 - **Shares** — tabs Active, Ended, All; each share: display name, file, state badge (Active, Ended with why: limit,
   expired, revoked, file deleted; Locked; File missing), downloads `n of m`, ends (relative, the date on hover or
-  focus), actions Copy link, Show link and password (a password share on, for its creator or an admin) and Revoke. Locked shares are flagged in the sidebar count too.
+  focus), actions Copy link, Recap (visits, downloads, bytes sent, average speed, time sending, last download,
+  downloads under way, and each file's downloads), Edit (its creator or an admin: name, password, downloads, end,
+  "delete file"; not once revoked or its files deleted), Show link and password (a password share on, for its creator
+  or an admin) and Revoke. Locked shares are flagged in the sidebar count too.
 - **Activity** — newest first, 50 a page: time, share, what happened (download finished, share ended and why, wrong
   password, share locked, password seen and by whom, file uploaded, dropped, deleted, missing), and the IP for public
   events.
@@ -122,6 +125,12 @@ phone-first card that stays a card on a desktop.
   missing; "delete file" deletes all of them, each once no other share keeps it.
 - **States:** active; ended (download limit reached, expired, revoked, or its file deleted); file missing. Locked is
   an active share that refuses everyone (see Rules of the domain).
+- **Editing:** its creator or an admin changes a share's name, password, downloads, end and "delete file"; its link
+  stays. A new password unlocks a locked share. A limit at or under its downloads ends it (`limit`); a share that
+  ended at its limit or its end date opens again once its limit and its end allow (its old password stays, though the
+  app no longer shows it). A revoked share, or one whose files were deleted, can't be changed (`share_over`). An edit
+  that crosses a download being counted is refused (`share_changed`) rather than undo it. Each edit is logged
+  (`edited`, by whom).
 
 ### Public download
 - `GET /d/{id}`: the download page. `GET /d/{id}/info` gives what it shows. `POST /d/{id}/unlock` with the password
@@ -262,7 +271,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `share_files` | share_id, file_id, position, downloads | every file of a share, in the recipient's order; `shares.file_id` stays, the first of them; `downloads` its whole downloads through this share |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
 | `download_progress` | session_id, position, ranges, done_at | the bytes a session received of each file of its share (`position` -1 for the archive), merged as `"0-100,200-300"` (ends excluded, at most 512 pieces); `done_at` once whole; gone with its session |
-| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`); written by the store in the transaction of the change it records |
+| `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`) or changed the share (`edited`); written by the store in the transaction of the change it records |
 | `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user; one scope in v1, so no scope column yet |
 
 A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
@@ -301,6 +310,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | POST | `/api/v1/shares` | `{fileId \| fileIds \| folder, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
 | GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}, files [same as file, with downloads], recap {visits, bytesSent, sendingMs, speed, lastSentAt, downloading}}`: `file` the first of `files`; `files[].downloads` the whole downloads of each file; `recap.speed` is bytes a second while sending (`bytesSent` over `sendingMs`), `downloading` the requests sending its files now; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
 | GET | `/api/v1/shares/{id}/password` | `{password}` (`""` for a share without one) to the share's creator or an admin, `Cache-Control: no-store`, logged as `password_viewed`; `403 not_your_share` for another member, `409 password_not_kept` once ended or for a share made before passwords were kept, `404 not_found` |
+| PATCH | `/api/v1/shares/{id}` | `{displayName?, password?, maxDownloads?, expiresAt? \| expiresIn?, deleteFileOnEnd?}`, a field left out kept, `password` `""` for none, `maxDownloads` `null` for unlimited → `200` the share, as listed; to its creator or an admin (`403 not_your_share`); `400 invalid_share` with `params.field`, `409 share_over` for a revoked share or one whose files were deleted, `409 share_changed` when a download was counted meanwhile, `404 not_found` |
 | DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
 | GET | `/api/v1/status` | `{activeShares, downloading, shares, files, bytes, lockedShares, free, version}`: `downloading` the requests sending a file now; `version` the running build (shown under the sidebar's storage bar); `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
 | GET | `/api/v1/history?before={eventId}` | a session only: 50 events a page, newest first, `{id, kind, shareId?, fileId?, ip?, detail?, at, shareName?, filePath?}`; the names are the share's and the file's now, absent once gone; `ip` on the recipients' events |
@@ -308,7 +318,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 
 Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (with `params.field`),
-`insufficient_storage`, `chunk_too_large`, `offset_mismatch`, `upload_busy`, `wrong_password`, `rate_limited`, `not_your_share`, `password_not_kept`,
+`insufficient_storage`, `chunk_too_large`, `offset_mismatch`, `upload_busy`, `wrong_password`, `rate_limited`, `not_your_share`, `password_not_kept`, `share_over`, `share_changed`,
 `busy`, `unauthorized`, `forbidden`, `invalid_token` (401: no such token, or revoked), `invalid_token_name`,
 `token_forbidden` (403: a route tokens don't reach).
 

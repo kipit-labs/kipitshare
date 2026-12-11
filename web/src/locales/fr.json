@@ -188,6 +188,25 @@
       "downloading_many": "{{count}} de téléchargements en cours",
       "downloading_other": "{{count}} téléchargements en cours",
       "files": "Fichiers"
+    },
+    "edit": {
+      "open": "Modifier {{name}}",
+      "title": "Modifier {{name}}",
+      "description": "Son lien ne change pas. Ce que vous laissez tel quel garde sa valeur.",
+      "reopen": "Ce partage est terminé. Autorisez plus de téléchargements ou donnez-lui une nouvelle fin pour rouvrir son lien.",
+      "keepPassword": "Garder",
+      "newPassword": "Nouveau",
+      "noPassword": "Aucun",
+      "passwordField": "Nouveau mot de passe",
+      "limit": "Limiter les téléchargements",
+      "soFar_one": "{{count}} téléchargement jusqu’ici",
+      "soFar_many": "{{count}} de téléchargements jusqu’ici",
+      "soFar_other": "{{count}} téléchargements jusqu’ici",
+      "keepEnd": "Garder",
+      "inDays_one": "Dans {{count}} jour",
+      "inDays_many": "Dans {{count}} de jours",
+      "inDays_other": "Dans {{count}} jours",
+      "save": "Enregistrer"
     }
   },
   "activity": {
@@ -210,7 +229,8 @@
       "ended": "{{name}} terminé",
       "wrong_password": "Mauvais mot de passe pour {{name}}",
       "locked": "{{name}} verrouillé après trop de mots de passe erronés",
-      "password_viewed": "Mot de passe de {{name}} consulté par {{who}}"
+      "password_viewed": "Mot de passe de {{name}} consulté par {{who}}",
+      "edited": "{{name}} modifié par {{who}}"
     },
     "reason": {
       "limit": "limite atteinte",
@@ -271,7 +291,9 @@
     "invalid_token": "Ce jeton d'API n'existe pas ou a été révoqué.",
     "invalid_token_name": "Le nom d'un jeton fait de 1 à 64 caractères.",
     "token_forbidden": "Un jeton d'API ne peut pas faire ça : il n'accède qu'aux fichiers, aux envois, aux partages et à l'état.",
-    "not_your_share": "Seuls le créateur du partage et les admins peuvent voir son mot de passe.",
-    "password_not_kept": "Ce mot de passe n'existe plus : il est oublié à la fin du partage, et les anciens partages ne l'ont jamais gardé."
+    "not_your_share": "Seuls le créateur du partage et les admins peuvent voir son mot de passe ou le modifier.",
+    "password_not_kept": "Ce mot de passe n'existe plus : il est oublié à la fin du partage, et les anciens partages ne l'ont jamais gardé.",
+    "share_over": "Un partage révoqué, ou dont les fichiers ont été supprimés, ne peut plus être modifié. Créez-en un nouveau.",
+    "share_changed": "Un téléchargement a été compté pendant la modification du partage. Réessayez."
   }
 }

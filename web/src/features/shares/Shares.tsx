@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, KeyRound, Lock, Plus, Share2 } from "lucide-react";
+import { BarChart3, KeyRound, Lock, Pencil, Plus, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@kipit-labs/kipitidy/badge";
@@ -18,11 +18,15 @@ import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { dateTime, relative } from "@/lib/when";
 
+import { EditShareDialog } from "./EditShare";
 import { NewShareDialog, SentDialog } from "./NewShare";
 import { RecapDialog } from "./Recap";
 
 const TABS = ["active", "ended", "all"] as const;
 type Tab = (typeof TABS)[number];
+
+/** Whether a share can still be changed: not revoked, its files not deleted. */
+const editable = (s: Share) => s.state !== "ended" || s.endReason === "limit" || s.endReason === "expired";
 
 const shown = (s: Share, tab: Tab) => tab === "all" || (s.state === "ended") === (tab === "ended");
 
@@ -208,6 +212,17 @@ function Actions({ share: s, now }: { share: Share; now: Date }) {
           </Button>
         }
       />
+      {editable(s) && (s.createdBy === me.id || isAdmin(me)) && (
+        <EditShareDialog
+          share={s}
+          now={now}
+          trigger={
+            <Button variant="ghost" size="icon-sm" aria-label={t("shares.edit.open", { name: s.name })}>
+              <Pencil />
+            </Button>
+          }
+        />
+      )}
       {s.password && s.state !== "ended" && (s.createdBy === me.id || isAdmin(me)) && (
         <SentDialog
           share={s}
