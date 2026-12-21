@@ -49,3 +49,15 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Bibliothèque", level: 1 })).toBeVisible();
 });
+
+// The sidebar, on phones the More panel, says which release runs and who is signed in, whose menu signs out.
+test("the sidebar shows the version and the user's menu", async ({ page, account, phone }) => {
+  await page.goto("/");
+  if (phone) await mainNav(page).getByRole("button", { name: "More" }).click();
+  await expect(page.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
+  const user = page.getByRole("button", { name: /, account menu$/ });
+  await expect(user).toContainText(account.email);
+  await user.click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+});

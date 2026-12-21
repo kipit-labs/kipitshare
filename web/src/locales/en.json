@@ -3,6 +3,9 @@
     "retry": "Retry"
   },
   "nav": {
+    "user": "{{name}}, account menu",
+    "userAccount": "Account",
+    "signOut": "Sign out",
     "main": "Main",
     "skip": "Skip to content",
     "more": "More",
@@ -263,8 +266,7 @@
     "shares_other": "{{count}} active shares",
     "files_one": "{{count}} file",
     "files_other": "{{count}} files",
-    "room": "{{used}} used, {{free}} free",
-    "version": "kipitshare {{version}}"
+    "room": "{{used}} used, {{free}} free"
   },
   "errors": {
     "generic": "Something went wrong",
