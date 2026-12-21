@@ -14,3 +14,7 @@ web/e2e-data/
 web/test-results/
 web/playwright-report/
 .bench/
+
+# Claude Code local state; only the skills symlink is shared
+.claude/*
+!.claude/skills
