@@ -6,6 +6,8 @@
     <title>{{title}}</title>
     <meta name="description" content="{{description}}" />
     <link rel="canonical" href="{{APP_URL}}/" />
+    <!-- Every server has this same page: search engines keep the public one (scripts/pages.mjs). -->
+    <meta name="robots" content="noindex" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#38bdf8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0c2a3a" media="(prefers-color-scheme: dark)" />
