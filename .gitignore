@@ -14,7 +14,3 @@ web/e2e-data/
 web/test-results/
 web/playwright-report/
 .bench/
-
-# Claude Code local files: it reads AGENTS.md itself, skills are linked by a local hook
-CLAUDE.md
-.claude/
