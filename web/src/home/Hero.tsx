@@ -15,7 +15,7 @@ function Header({ register }: { register: boolean }) {
     <header className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8">
       <a href="/" className="flex items-center gap-2 rounded-md font-display text-lg font-bold tracking-tight">
         <Mark className="size-7 rounded-md" />
-        <span className={register ? "max-[23.5rem]:sr-only" : ""}>kipitshare</span>
+        <span className="max-[23.5rem]:sr-only">kipitshare</span>
       </a>
       <nav className="flex items-center gap-1 text-sm font-semibold" aria-label={t("home.account")}>
         {/* Plain links: the server remembers the language and serves the page in it. */}
