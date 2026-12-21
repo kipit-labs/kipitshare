@@ -3,6 +3,9 @@
     "retry": "Réessayer"
   },
   "nav": {
+    "user": "{{name}}, menu du compte",
+    "userAccount": "Compte",
+    "signOut": "Se déconnecter",
     "main": "Principal",
     "skip": "Aller au contenu",
     "more": "Plus",
@@ -281,8 +284,7 @@
     "files_one": "{{count}} fichier",
     "files_many": "{{count}} fichiers",
     "files_other": "{{count}} fichiers",
-    "room": "{{used}} utilisés, {{free}} libres",
-    "version": "kipitshare {{version}}"
+    "room": "{{used}} utilisés, {{free}} libres"
   },
   "errors": {
     "generic": "Une erreur s'est produite",

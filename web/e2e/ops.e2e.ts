@@ -69,12 +69,12 @@ test("the nav flags locked shares and shows the status", async ({ admin, phone }
   const status = admin.getByRole("status").filter({ hasText: "active shares" });
   await expect(status).toContainText("3 active shares · 12 files");
   await expect(status).toContainText("41.2 GB used, 812 GB free");
-  await expect(status).toContainText("kipitshare 1.2.3");
   if (phone) await admin.keyboard.press("Escape");
 
   await admin.unroute("**/api/v1/status");
   await admin.reload();
   await expect(mainNav(admin).getByRole("link", { name: "Shares", exact: true })).toBeVisible();
   if (phone) await mainNav(admin).getByRole("button", { name: "More" }).click();
-  await expect(admin.getByRole("status").filter({ hasText: / active shares? · \d+ files?/ })).toContainText(/kipitshare (\d+\.\d+\.\d+|dev)$/);
+  await expect(admin.getByRole("status").filter({ hasText: / active shares? · \d+ files?/ })).toBeVisible();
+  await expect(admin.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
 });

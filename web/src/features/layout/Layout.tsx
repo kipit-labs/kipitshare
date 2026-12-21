@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, HardDrive, KeyRound, Library, Settings, Share2, ShieldCheck } from "lucide-react";
+import { useErrorToast, useSignOut } from "@kipit-labs/accounts";
+import { Activity, HardDrive, KeyRound, Library, LogOut, Settings, Share2, ShieldCheck, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
 import { formatBytes } from "@kipit-labs/kipitidy/file-picker";
+import { useSidebar } from "@kipit-labs/kipitidy/sidebar";
+import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
+import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
 import { api, isAdmin, type Status } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -77,12 +82,18 @@ export function Layout() {
       collapse="md"
       // Link, not NavLink: the shell sets aria-current itself, from `current` and `active`.
       renderLink={(item, children) => <Link to={item.href}>{children}</Link>}
-      footer={status.data && <StatusLine status={status.data} />}
+      footer={
+        <>
+          {status.data && <StatusLine status={status.data} />}
+          <UserMenu />
+        </>
+      }
       header={
-        <span className="flex items-center gap-2 px-1 pt-1 font-heading text-lg font-semibold">
-          <img src="/icon.svg" alt="" className="size-6 shrink-0 rounded-md" />
-          <span className="group-data-[collapsible=icon]:hidden">kipitshare</span>
-        </span>
+        <SidebarBrand
+          logo={<img src="/icon.svg" alt="" className="rounded-[27%] dark:ring-1 dark:ring-white/25" />}
+          name="kipitshare"
+          version={__APP_VERSION__}
+        />
       }
     >
       <div
@@ -111,8 +122,30 @@ function StatusLine({ status: s }: { status: Status }) {
       <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, used * 100)}%` }} />
       </div>
-      <p>{t("status.version", { version: s.version })}</p>
     </div>
+  );
+}
+
+/** Who is signed in, at the bottom of the sidebar: their account, and signing out. */
+function UserMenu() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const { setOpenMobile } = useSidebar();
+  const signOut = useSignOut(useErrorToast()());
+  return (
+    <SidebarUser person={me} detail={me.email} label={t("nav.user", { name: me.name })}>
+      <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
+        <Link to="/settings">
+          <UserRound aria-hidden />
+          {t("nav.userAccount")}
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onSelect={() => signOut.mutate()}>
+        <LogOut aria-hidden />
+        {t("nav.signOut")}
+      </DropdownMenuItem>
+    </SidebarUser>
   );
 }
 

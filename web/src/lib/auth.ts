@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMe as useAccount } from "@kipit-labs/accounts";
 
 import { api, type User } from "./api";
 
@@ -9,6 +9,4 @@ export const authQuery = { queryKey: ["auth"], queryFn: api.authState, staleTime
 export const signedOutPaths = ["/register", "/forgot-password", "/link-account"];
 
 /** The signed-in user: only the signed-in app calls it. */
-export function useMe(): User {
-  return useQuery(authQuery).data!.user!;
-}
+export const useMe = () => useAccount<User>();
