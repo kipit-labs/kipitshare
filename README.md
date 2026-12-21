@@ -195,7 +195,7 @@ a thousand files.
 ## Development
 
 `make dev-api` and `make dev-web`; `make test`, `make cover`, `make e2e`, `make lint`; `make bench-memory` measures
-the memory budgets (Linux, writes 10 GB under `.bench`). See [CLAUDE.md](CLAUDE.md) for the rules of the code.
+the memory budgets (Linux, writes 10 GB under `.bench`). See [AGENTS.md](AGENTS.md) for the rules of the code.
 
 ## License
 

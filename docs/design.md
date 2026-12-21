@@ -182,7 +182,7 @@ checksums shown on the page.
 
 ## Architecture
 
-Same layers and rules as kipitchat (see `CLAUDE.md`): dependencies point inward, enforced by depguard.
+Same layers and rules as kipitchat (see `AGENTS.md`): dependencies point inward, enforced by depguard.
 
 ```
 cmd/kipitshare/      main.go: config, open db, wire, scan, serve (one or two listeners, optional TLS)
