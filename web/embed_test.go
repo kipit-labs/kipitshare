@@ -11,7 +11,7 @@ import (
 func TestHandler(t *testing.T) {
 	for path, want := range map[string]int{"/": http.StatusOK, "/shares": http.StatusOK, "/assets/index-gone.js": http.StatusNotFound} {
 		rec := httptest.NewRecorder()
-		Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		Handler("", func(*http.Request) (bool, bool) { return false, false }).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != want {
 			t.Errorf("%s: %d, want %d", path, rec.Code, want)
 		}

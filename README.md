@@ -47,6 +47,8 @@ sends 10 GB. Part of [kipit-labs](https://github.com/kipit-labs).
 - **Library**: upload from the browser (resumable: pause, reload, go on) or copy files onto the volume.
 - **Shares**: one link per share, with its own password, number of downloads and end date; revoke any time.
 - **Download page**: no account, no app; resumes where it stopped; English and French.
+- **Homepage**: signed out, `/` presents the app, in English or French, with a link to sign in, and to sign up only when
+  registration is open. Signed in, it is the library.
 - **Automation**: API tokens for scripts, a status endpoint for whatever scales the app down, an activity log.
 
 ## Quick start
@@ -141,7 +143,7 @@ share is on. Every route and error code is in [docs/design.md](docs/design.md#ht
 ## Split mode
 
 Set `KIPITSHARE_ADMIN_ADDR` and the app listens twice: `KIPITSHARE_ADDR` serves only the download links (`/d/…`)
-and `/healthz`, for the internet; the admin listener serves the rest, for your LAN or VPN. An admin route doesn't
+and `/healthz`, for the internet; the admin listener serves the rest, the homepage included, for your LAN or VPN. An admin route doesn't
 exist on the public listener: every path there that isn't a link gives the same 404.
 
 ## Signing in with kipitid

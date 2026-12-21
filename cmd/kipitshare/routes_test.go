@@ -185,7 +185,8 @@ func TestSplitModePublicListener(t *testing.T) {
 	if unknown.status != http.StatusNotFound {
 		t.Fatalf("unknown path: %d", unknown.status)
 	}
-	routes := []string{"GET /", "GET /shares", "GET /assets/index.js", "GET /icon.svg"}
+	routes := []string{"GET /", "GET /shares", "GET /assets/index.js", "GET /icon.svg",
+		"GET /home.html", "GET /home.en.html", "GET /og.png", "GET /robots.txt", "GET /sitemap.xml"}
 	for route := range routeAccess {
 		routes = append(routes, route)
 	}
@@ -202,6 +203,21 @@ func TestSplitModePublicListener(t *testing.T) {
 	if r := pub.do("GET", "/d/q9Xc2LmA0vT7hKpR3sWbYe", nil, nil); r.status != http.StatusNotFound ||
 		r.header.Get("Content-Type") != "text/html; charset=utf-8" || r.header.Get("Content-Security-Policy") == "" {
 		t.Errorf("a link: %d %v", r.status, r.header)
+	}
+}
+
+// The admin app's address has the homepage's files, naming the app URL. Which page / is, web and internal/delivery/http
+// test: a stubbed build has no homepage.
+func TestHomepageRoutes(t *testing.T) {
+	anon := newTestApp(t).client(t)
+	for path, says := range map[string]string{"/robots.txt": "http://kipitshare.test/sitemap.xml", "/sitemap.xml": "<loc>http://kipitshare.test/</loc>"} {
+		if r := anon.do("GET", path, nil, nil); r.status != http.StatusOK || !strings.Contains(r.String(), says) {
+			t.Errorf("%s: %d %s", path, r.status, r)
+		}
+	}
+	if r := anon.do("GET", "/", nil, nil); r.status != http.StatusOK || r.header.Get("Vary") != "Cookie, Accept-Language" ||
+		r.header.Get("Cache-Control") != "no-cache" {
+		t.Errorf("/: %d %v", r.status, r.header)
 	}
 }
 

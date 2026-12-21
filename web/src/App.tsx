@@ -22,7 +22,8 @@ import { isLanguage, setLanguage } from "@/i18n";
 import { fetcher } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 
-
+/** Signed out, a page load of / is the homepage (web/home.go): the sign-in page has an address of its own. */
+const paths = { signIn: "/login" };
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
 /** The accounts package's pages on kipitshare's router and requests; with a provider, it is the home one. */
@@ -44,6 +45,7 @@ export function App() {
       navigate={(href, options) => void navigate(href, options)}
       fetcher={fetcher}
       home={home}
+      paths={paths}
       providers={false}
       usernames={false}
       onLanguage={onLanguage}

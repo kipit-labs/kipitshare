@@ -39,6 +39,11 @@ phone-first card that stays a card on a desktop.
   it shows "Download all" (the tar, with a line saying it is one .tar to open on a computer) and the list of files,
   each a link of its own: on a phone, the files one by one.
   On a desktop the card is centred, `max-w-md`; there is nothing to fill a wider screen with.
+- **Homepage** (`/` signed out, on the admin side only; the public listener doesn't have it) — what kipitshare does, drawn
+  from one invented share: a file in its upload pieces turned into a link, with its password and downloads left. Static
+  HTML, one file per language and per whether sign-up is open, picked by the server: the `lang` cookie (`/?lang=fr`, the
+  account page's language), else `Accept-Language`. The app keeps `/` for the signed in, a new instance's setup, a
+  sign-in waiting for its second step and one the provider sent back with an error.
 - **Admin, desktop (≥ 1024 px)** — kipitidy's sidebar (Library, Shares, Activity, API tokens, then the accounts
   pages: account, members, invites) and the page beside it, in tables using the width. The header shows the status:
   active shares, files, space used and free on `/data`.

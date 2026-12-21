@@ -8,14 +8,17 @@ import fr from "@/locales/fr.json";
 export const languages = ["en", "fr"] as const;
 export type Language = (typeof languages)[number];
 
+/** The key in storage, and the name of the cookie shared with the homepage: the server reads and sets it (web/home.go). */
 const STORAGE_KEY = "lang";
 
 export function isLanguage(v: unknown): v is Language {
   return languages.includes(v as Language);
 }
 
-/** The last choice made on this device, else the browser's language, else English. */
+/** The last choice made on this device, here or on the homepage, else the browser's language, else English. */
 function initialLanguage(): Language {
+  const cookie = new RegExp(`(?:^|; )${STORAGE_KEY}=([^;]*)`).exec(document.cookie)?.[1];
+  if (isLanguage(cookie)) return cookie;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (isLanguage(saved)) return saved;
@@ -53,6 +56,7 @@ export function setLanguage(lng: Language) {
   } catch {
     // Storage blocked; the choice lasts until reload.
   }
+  document.cookie = `${STORAGE_KEY}=${lng}; path=/; max-age=31536000; samesite=lax`;
   if (i18n.language !== lng) void i18n.changeLanguage(lng);
 }
 

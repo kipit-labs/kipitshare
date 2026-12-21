@@ -308,5 +308,73 @@
     "password_not_kept": "Ce mot de passe n'existe plus : il est oublié à la fin du partage, et les anciens partages ne l'ont jamais gardé.",
     "share_over": "Un partage révoqué, ou dont les fichiers ont été supprimés, ne peut plus être modifié. Créez-en un nouveau.",
     "share_changed": "Un téléchargement a été compté pendant la modification du partage. Réessayez."
+  },
+  "home": {
+    "meta": {
+      "title": "kipitshare : envoyez de gros fichiers par un lien",
+      "description": "Partagez des fichiers de plusieurs gigaoctets avec un lien, un mot de passe, un nombre de téléchargements et une date de fin. Vos destinataires n'ont pas besoin de compte."
+    },
+    "account": "Compte",
+    "signIn": "Se connecter",
+    "createAccount": "Créer un compte",
+    "source": "Code source sur GitHub",
+    "hero": {
+      "title": "Vos 14 Go tiennent dans un lien.",
+      "text": "Envoyez le fichier ici, puis partagez un lien avec un mot de passe, un nombre de téléchargements et une date de fin. Vos destinataires n'ont pas besoin de compte.",
+      "alt": "Une vidéo de 14,2 Go, dessinée comme les 271 morceaux dans lesquels elle est envoyée, devient un seul lien avec un mot de passe. Un de ses trois téléchargements est utilisé : il en reste deux.",
+      "pieces": "{{size}}, envoyés en {{count}} morceaux",
+      "left": "Téléchargements restants",
+      "until": "Jusqu'au {{date}}"
+    },
+    "terms": {
+      "title": "C'est vous qui décidez quand ça s'arrête",
+      "text": "Chaque partage a son mot de passe, son nombre de téléchargements et sa date de fin. Quand il se termine, le fichier peut aussi être supprimé du serveur.",
+      "later": "Quelqu'un l'a manqué ? Ajoutez des téléchargements ou repoussez la date, le lien reste le même. Envoyé à la mauvaise personne ? Révoquez-le, et le lien ne fonctionne plus.",
+      "alt": "Le formulaire Nouveau partage : mot de passe kiwi-moss-lamp-raft, 3 téléchargements, fin dans 7 jours, fichier supprimé à la fin du partage."
+    },
+    "recipient": {
+      "title": "Un clic, le mot de passe, et ça se télécharge",
+      "text": "Ni compte ni application. La page montre le fichier, sa taille, les téléchargements restants et la date de fin, en français ou en anglais.",
+      "resume": "Si la connexion coupe à {{at}}, le téléchargement reprend à {{at}}. Même repris dix fois, il ne compte qu'une fois.",
+      "alt": "La page qu'ouvre un lien : la vidéo, 14,2 Go, 2 téléchargements restants, un champ mot de passe. En dessous, son téléchargement a repris à 8,9 Go après une coupure.",
+      "button": "Télécharger {{size}}",
+      "shared": "On a partagé un fichier avec vous",
+      "progress": "{{at}} sur {{size}}",
+      "resumed": "Connexion coupée, puis reprise"
+    },
+    "watch": {
+      "title": "Voyez ce qui est parti et ce qui reste ouvert",
+      "text": "Chaque partage affiche ses téléchargements et sa limite. La page Activité garde 90 jours de téléchargements, chacun avec l'heure et l'adresse IP.",
+      "lock": "Inutile de deviner : après 20 mots de passe erronés, le partage se verrouille. Son lien ouvre alors la même page qu'un lien qui n'a jamais existé.",
+      "alt": "Une liste de quatre partages : une vidéo téléchargée une fois sur trois, des plans arrivés à leurs cinq téléchargements, un enregistrement verrouillé après 20 mots de passe erronés, et des photos sans limite.",
+      "plans": "Plans du chantier, juin",
+      "choir": "repetition-chorale.wav",
+      "photos": "Photos du mariage",
+      "wrong": "{{count}} mots de passe erronés"
+    },
+    "details": {
+      "title": "Plusieurs fichiers, et pas seulement depuis un navigateur",
+      "folders": {
+        "term": "Plusieurs fichiers, un lien",
+        "text": "Partagez quelques fichiers ou un dossier entier. Chacun les prend un par un, ou tous ensemble dans un .tar."
+      },
+      "uploads": {
+        "term": "Des envois qui reprennent",
+        "text": "Mettez en pause, perdez la connexion ou rechargez la page. Choisissez à nouveau le même fichier dans la journée et l'envoi repart d'où il s'était arrêté."
+      },
+      "disk": {
+        "term": "Copiés sur le serveur",
+        "text": "Les fichiers copiés dans le dossier de la bibliothèque, sur le serveur, apparaissent d'eux-mêmes dans la liste, prêts à partager."
+      },
+      "scripts": {
+        "term": "Depuis un script",
+        "text": "Avec un jeton d'API, un script envoie un fichier, crée le partage et récupère le lien. Le jeton n'a pas accès aux comptes."
+      }
+    },
+    "closing": {
+      "title": "Qu'aviez-vous à envoyer, déjà ?",
+      "register": "Créez un compte, envoyez le fichier et copiez le lien.",
+      "signIn": "Connectez-vous, envoyez le fichier et copiez le lien."
+    }
   }
 }

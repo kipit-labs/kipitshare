@@ -20,12 +20,30 @@ func sub(dir string) fs.FS {
 	return f
 }
 
-// Handler serves the admin app's assets and falls back to its index.html for its routes.
-func Handler() http.Handler {
-	dist := sub("admin")
+// Handler serves the admin app's assets and falls back to its index.html for its routes; / is the homepage for whom
+// visitor says (and whether they may make an account), appURL the address it, robots.txt and sitemap.xml name.
+func Handler(appURL string, visitor func(*http.Request) (home, register bool)) http.Handler {
+	return handler(site{sub("admin"), strings.TrimRight(appURL, "/"), visitor})
+}
+
+func handler(s site) http.Handler {
+	dist := s.dist
 	files := http.FileServerFS(dist)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
+		switch {
+		case p == "" && s.home(w, r):
+			return
+		case homeFile(p):
+			http.Redirect(w, r, "/", http.StatusMovedPermanently)
+			return
+		case p == "robots.txt":
+			s.robots(w)
+			return
+		case p == "sitemap.xml":
+			s.sitemap(w)
+			return
+		}
 		if p != "" {
 			if _, err := fs.Stat(dist, p); err == nil {
 				cache(w, p)

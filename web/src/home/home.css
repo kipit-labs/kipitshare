@@ -1,0 +1,173 @@
+@import "tailwindcss" source(none);
+@import "@kipit-labs/kipitidy/theme.css";
+
+/* The homepage's classes only: theme.css sources every kit component (as download/index.css). */
+@source not "../../node_modules";
+@source "./";
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --color-cta: var(--cta);
+  --color-cta-ink: var(--cta-ink);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+}
+
+/* The icon's two colours, its sky and its navy, trade places between the themes. The theme is the system's, as in the
+   app, which has no setting for it. */
+:root {
+  color-scheme: light dark;
+  --paper: #f1f8fc;
+  --panel: #ffffff;
+  --ink: #0c2533;
+  --soft: #466273;
+  --line: #cfe0ea;
+  --band: #38bdf8;
+  --band-ink: #0c2533;
+  --piece: #0c2533;
+  --cta: #0c2533;
+  --cta-ink: #ffffff;
+  --accent: #0369a1;
+  --accent-ink: #ffffff;
+  --good: #18794e;
+  --bad: #b3261e;
+  --focus: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #08161f;
+    --panel: #15364a;
+    --ink: #e8f4fb;
+    --soft: #9dbacb;
+    --line: #2f566c;
+    --band: #0c2a3b;
+    --band-ink: #e8f4fb;
+    --piece: #38bdf8;
+    --cta: #38bdf8;
+    --cta-ink: #06151d;
+    --accent: #38bdf8;
+    --accent-ink: #06151d;
+    --good: #6fd6a4;
+    --bad: #ff9d92;
+  }
+}
+
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Where the stubs tear off: a dashed line between two notches. */
+.perforation {
+  position: relative;
+  border-top: 2px dashed var(--line);
+  margin-inline: 1rem;
+}
+.perforation::before,
+.perforation::after {
+  content: "";
+  position: absolute;
+  top: calc(-0.625rem - 1px);
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--band);
+}
+.perforation::before {
+  left: -1.625rem;
+}
+.perforation::after {
+  right: -1.625rem;
+}
+
+/* The rest of a download, still coming. */
+.resuming {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 4px, transparent 4px 9px);
+  opacity: 0.45;
+}
+
+/* As drawn, all of it has happened: the pieces are sent and one stub is gone. The motion only plays how. */
+.torn,
+.count-before {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sending {
+    animation: send 1.8s steps(28) 0.3s backwards;
+  }
+  .gathering {
+    stroke-dasharray: 1;
+    animation: gather 0.6s ease-in-out 2s backwards;
+  }
+  .ticket {
+    animation: arrive 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 2.4s backwards;
+  }
+  .torn {
+    animation: tear 0.8s ease-in 3.6s backwards;
+  }
+  .count-before {
+    animation: vanish 0.2s 3.9s backwards;
+  }
+  .count-after {
+    animation: appear 0.2s 3.9s backwards;
+  }
+}
+@keyframes send {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes gather {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+@keyframes tear {
+  from {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(0.75rem, 5rem) rotate(24deg);
+  }
+}
+@keyframes vanish {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
