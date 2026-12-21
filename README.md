@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://kipit-labs.github.io/kipitshare/">Website</a> ·
   <a href="#quick-start">Install</a> ·
   <a href="#api">API</a> ·
   <a href="docs/design.md">Design</a>
@@ -145,6 +146,9 @@ share is on. Every route and error code is in [docs/design.md](docs/design.md#ht
 Set `KIPITSHARE_ADMIN_ADDR` and the app listens twice: `KIPITSHARE_ADDR` serves only the download links (`/d/…`)
 and `/healthz`, for the internet; the admin listener serves the rest, the homepage included, for your LAN or VPN. An admin route doesn't
 exist on the public listener: every path there that isn't a link gives the same 404.
+
+The [website](https://kipit-labs.github.io/kipitshare/) is the homepage without the ways to sign in, published from
+`main` (`web/scripts/pages.mjs`).
 
 ## Signing in with kipitid
 

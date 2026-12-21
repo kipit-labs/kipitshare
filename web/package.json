@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite build --ssr src/home/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && vite build -c vite.download.config.ts",
+    "pages": "node scripts/pages.mjs",
     "lint": "oxlint --threads 1 src download e2e",
     "test": "vitest run",
     "dev:download": "vite -c vite.download.config.ts"
