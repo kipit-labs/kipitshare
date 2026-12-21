@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.34.5",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build -c vite.download.config.ts",
+    "build": "tsc -b && vite build && vite build --ssr src/home/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && vite build -c vite.download.config.ts",
     "lint": "oxlint --threads 1 src download e2e",
     "test": "vitest run",
     "dev:download": "vite -c vite.download.config.ts"

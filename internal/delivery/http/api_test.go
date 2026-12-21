@@ -92,6 +92,11 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
 		Hasher: security.NewBcryptHasher(4), Log: log, NewID: ids.New, Name: "kipitshare", SetupToken: cfg.SetupToken,
 		AppURL: cfg.AppURL, Registration: cfg.RegistrationEnabled, LocalOff: cfg.LocalLoginOff, Passkeys: pk}
+	if cfg.SecretKey != "" {
+		if opts.Secrets, err = security.NewSecrets(cfg.SecretKey); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if cfg.OIDCIssuer != "" {
 		opts.Home = &accounts.Provider{Name: "kipitid", Issuer: cfg.OIDCIssuer}
 	}

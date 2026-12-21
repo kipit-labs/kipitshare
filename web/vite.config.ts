@@ -4,7 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// The admin app. The download page has its own bundle: vite.download.config.ts.
+// The admin app, and the homepage's template (scripts/prerender.mjs fills it in). The download page has its own bundle:
+// vite.download.config.ts.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
@@ -13,7 +14,13 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
   },
-  build: { outDir: "dist/admin", emptyOutDir: true },
+  build: {
+    outDir: "dist/admin",
+    emptyOutDir: true,
+    // Every browser the app supports preloads modules by itself; the polyfill would be the homepage's only script.
+    modulePreload: { polyfill: false },
+    rollupOptions: { input: ["index.html", "home.html"] },
+  },
   server: {
     // Keep the browser's Host: the API refuses mutations whose Origin differs.
     proxy: { "/api": { target: "http://localhost:8080", changeOrigin: false } },

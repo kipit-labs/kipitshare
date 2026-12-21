@@ -43,6 +43,9 @@ https://claude.ai/artifact/BAR8QcQG1hu3uB5qLDVE7p (the owner's design canvas).
 - Two bundles: the admin app (`web/src`, `vite.config.ts`) and the download page (`web/download`,
   `vite.download.config.ts`, base `/d/`). The public listener serves the download bundle only; it stays under 100 KB
   gzipped.
+- The homepage (`web/home.html`, `web/src/home`) is what `/` serves the signed out, on the admin side only: static HTML,
+  prerendered by `pnpm build` (`scripts/prerender.mjs`), no script. `web/home.go` serves it, `API.Visitor` says to whom.
+  Its copy states what the code does: change it with the feature. The signed-out app's sign-in page is `/login`.
 - Web pages and the logic only they use live in `web/src/features/<area>/`; `web/src/lib` holds what several features
   share (API client, tus client, errors, formats).
 - The admin app is designed for phones and desktops alike (phone 390×844, desktop from 1024 px: the layouts of

@@ -46,6 +46,7 @@ type Services struct {
 
 type API struct {
 	acc     *accountshttp.Server[domain.User]
+	svc     *accounts.Service[domain.User]
 	cfg     config.Config
 	log     *slog.Logger
 	limiter accountshttp.Limiter // forged sign-in callbacks, per network
@@ -55,7 +56,7 @@ type API struct {
 }
 
 func New(s Services, cfg config.Config, log *slog.Logger) *API {
-	a := &API{cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid}
+	a := &API{svc: s.Accounts, cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	if cfg.OIDCIssuer != "" {

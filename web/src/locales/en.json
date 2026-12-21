@@ -290,5 +290,73 @@
     "password_not_kept": "This password is gone: it's forgotten once the share ends, and older shares never kept it.",
     "share_over": "A revoked share, or one whose files were deleted, can't be changed. Make a new one.",
     "share_changed": "A download was counted while you were changing the share. Try again."
+  },
+  "home": {
+    "meta": {
+      "title": "kipitshare: send big files as a link",
+      "description": "Share files of several gigabytes with a link, a password, a number of downloads and an end date. The people you send them to need no account."
+    },
+    "account": "Account",
+    "signIn": "Sign in",
+    "createAccount": "Create an account",
+    "source": "Source code on GitHub",
+    "hero": {
+      "title": "Send all 14 GB of it as one link.",
+      "text": "Upload the file here, then share a link with a password, a number of downloads and an end date. The people you send it to need no account.",
+      "alt": "A 14.2 GB video, drawn as the 271 pieces it is uploaded in, becomes one link with a password. One of its three downloads is used: two are left.",
+      "pieces": "{{size}}, sent in {{count}} pieces",
+      "left": "Downloads left",
+      "until": "Until {{date}}"
+    },
+    "terms": {
+      "title": "You decide when it stops",
+      "text": "Every share has its own password, its own number of downloads and its own end date. When it ends, the file can be deleted from the server too.",
+      "later": "Someone missed it? Allow more downloads or move the date, and the link stays the same. Sent it to the wrong person? Revoke it, and the link stops working.",
+      "alt": "The New share form: password kiwi-moss-lamp-raft, 3 downloads, ends in 7 days, delete the file when the share ends."
+    },
+    "recipient": {
+      "title": "They click, type the password, and it downloads",
+      "text": "No account and no app. The page shows the file, its size, the downloads left and the end date, in English or French.",
+      "resume": "If the connection drops at {{at}}, the download picks up at {{at}}. However many times it resumes, it counts once.",
+      "alt": "The page a link opens: the video, 14.2 GB, 2 downloads left, a password field. Below, its download went on from 8.9 GB after a lost connection.",
+      "button": "Download {{size}}",
+      "shared": "Someone shared a file with you",
+      "progress": "{{at}} of {{size}}",
+      "resumed": "Connection lost, then resumed"
+    },
+    "watch": {
+      "title": "See what went out, and what's still open",
+      "text": "Each share shows its downloads against its limit. The activity page keeps 90 days of downloads, each with its time and IP address.",
+      "lock": "Guessing gets nobody in: after 20 wrong passwords a share locks. Its link then opens the same page as a link that never existed.",
+      "alt": "A list of four shares: a video downloaded once out of three, site plans that reached their five downloads, a recording locked after 20 wrong passwords, and photos with unlimited downloads.",
+      "plans": "Site plans, June",
+      "choir": "choir-rehearsal.wav",
+      "photos": "Wedding photos",
+      "wrong": "{{count}} wrong passwords"
+    },
+    "details": {
+      "title": "More than one file, and not only from a browser",
+      "folders": {
+        "term": "Several files, one link",
+        "text": "Share a handful of files or a whole folder. People take them one by one, or all together as a .tar."
+      },
+      "uploads": {
+        "term": "Uploads that resume",
+        "text": "Pause, lose the connection or reload the page. Choose the same file again within a day and the upload goes on from where it stopped."
+      },
+      "disk": {
+        "term": "Copied onto the server",
+        "text": "Files copied into the library folder on the server appear in the list by themselves, ready to share."
+      },
+      "scripts": {
+        "term": "From a script",
+        "text": "With an API token, a script uploads a file, makes the share and gets the link back. The token can't reach accounts."
+      }
+    },
+    "closing": {
+      "title": "What have you been meaning to send?",
+      "register": "Create an account, upload the file and copy the link.",
+      "signIn": "Sign in, upload the file and copy the link."
+    }
   }
 }

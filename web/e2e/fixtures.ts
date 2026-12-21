@@ -116,6 +116,9 @@ async function join(page: Page, baseURL: string | undefined, name: string): Prom
 /** The signed-in app's first screen: the library. */
 export const home = (page: Page) => page.getByRole("heading", { name: "Library", level: 1 });
 
+/** The homepage's way in, in its header: what / shows the signed out. */
+export const homepageSignIn = (page: Page) => page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" });
+
 /** The app's nav landmark: the sidebar from 768px, the tab bar below. */
 export const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main", exact: true });
 

@@ -6,7 +6,7 @@ import { api, type User } from "./api";
 export const authQuery = { queryKey: ["auth"], queryFn: api.authState, staleTime: Infinity } as const;
 
 /** Pages only for the signed out: App shows them instead of the router's. */
-export const signedOutPaths = ["/register", "/forgot-password", "/link-account"];
+export const signedOutPaths = ["/login", "/register", "/forgot-password", "/link-account"];
 
 /** The signed-in user: only the signed-in app calls it. */
 export const useMe = () => useAccount<User>();
