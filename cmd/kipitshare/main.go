@@ -42,7 +42,11 @@ import (
 var version = "dev"
 
 func main() {
-	if err := serve(); err != nil {
+	run := serve
+	if len(os.Args) > 1 && os.Args[1] == "leave-kipitid" {
+		run = func() error { return leaveCmd(os.Args[2:]) }
+	}
+	if err := run(); err != nil {
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
 	}
@@ -172,7 +176,9 @@ func connect(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog
 		if cur, err := people.Cursor(ctx); err != nil {
 			return nil, err
 		} else if cur != (kipitidclient.Cursor{}) {
-			return nil, errors.New("this database holds kipitid's people: it runs connected to kipitid only")
+			return nil, errors.New("this database holds kipitid's people: it runs connected to kipitid only, until it leaves it. " +
+				"To leave and keep everyone, set the KIPITSHARE_OIDC_* settings back and run: " +
+				"kipitshare leave-kipitid <email of the admin to be>")
 		}
 		return nil, nil
 	}
@@ -219,13 +225,22 @@ func deviceKey(ctx context.Context, st domain.SettingRepository) ([]byte, error)
 	return hex.DecodeString(v)
 }
 
+// accountOptions are the accounts module's options any use of it here needs, the leave command's too.
+func accountOptions(cfg config.Config, log *slog.Logger) accounts.Options[domain.User] {
+	return accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
+		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitshare", AppURL: cfg.AppURL}
+}
+
+func homeProvider(issuer string) *accounts.Provider {
+	return &accounts.Provider{Name: hostOf(issuer), Issuer: issuer}
+}
+
 // wire builds the app on an open store: the use cases, the API and the web apps behind the real-IP and
 // security-header middleware. Connected to kipitid, its sync runs until ctx ends.
 func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Logger, clock domain.Clock) (wired, error) {
-	opts := accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
-		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitshare", KeyName: "KIPITSHARE_SECRET_KEY",
-		SetupToken: cfg.SetupToken, SetupTokenName: "KIPITSHARE_SETUP_TOKEN", AppURL: cfg.AppURL, Registration: cfg.RegistrationEnabled,
-		LocalOff: cfg.LocalLoginOff}
+	opts := accountOptions(cfg, log)
+	opts.SetupToken, opts.SetupTokenName, opts.Registration = cfg.SetupToken, "KIPITSHARE_SETUP_TOKEN", cfg.RegistrationEnabled
+	opts.LocalOff, opts.KeyName = cfg.LocalLoginOff, "KIPITSHARE_SECRET_KEY"
 	if v, err := passkeys.New(cfg.AppURL); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
@@ -254,7 +269,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	if cfg.OIDCIssuer != "" {
-		opts.Home = &accounts.Provider{Name: hostOf(cfg.OIDCIssuer), Issuer: cfg.OIDCIssuer}
+		opts.Home = homeProvider(cfg.OIDCIssuer)
 		log.Info("OpenID Connect sign-in on", "issuer", cfg.OIDCIssuer, "local_login", !cfg.LocalLoginOff)
 	}
 	if puller != nil {
