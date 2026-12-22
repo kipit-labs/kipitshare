@@ -53,7 +53,7 @@ func TestSharesAPI(t *testing.T) {
 		t.Errorf("bad JSON: %d", w.Code)
 	}
 
-	w := do(a, "POST", "/api/v1/shares", `{"fileId":"`+up.ID+`","expiresIn":86400,"password":"pw","maxDownloads":3}`, ana, "")
+	w := do(a, "POST", "/api/v1/shares", `{"fileId":"`+up.ID+`","expiresIn":86400,"password":"maple river","maxDownloads":3}`, ana, "")
 	var v shareView
 	if err := json.Unmarshal(w.Body.Bytes(), &v); w.Code != http.StatusCreated || err != nil {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
@@ -61,7 +61,7 @@ func TestSharesAPI(t *testing.T) {
 	now := env(a).clock.Now()
 	if v.URL != "https://get.example.com/d/"+v.ID || v.Name != "trip.mp4" || v.State != "active" || !v.Password ||
 		*v.MaxDownloads != 3 || !v.DeleteFileOnEnd || !v.ExpiresAt.Equal(now.Add(24*time.Hour)) || v.File.ID != up.ID ||
-		strings.Contains(w.Body.String(), "pw") {
+		strings.Contains(w.Body.String(), "maple river") {
 		t.Errorf("created: %s", w.Body)
 	}
 	at := now.Add(48 * time.Hour).Format(time.RFC3339)
