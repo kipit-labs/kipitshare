@@ -185,7 +185,8 @@ checksums shown on the page.
 Same layers and rules as kipitchat (see `AGENTS.md`): dependencies point inward, enforced by depguard.
 
 ```
-cmd/kipitshare/      main.go: config, open db, wire, scan, serve (one or two listeners, optional TLS)
+cmd/kipitshare/      main.go: config, open db, wire, scan, serve (one or two listeners, optional TLS);
+                     leave.go: `kipitshare leave-kipitid`
 internal/
   config/            env → Config (KIPITSHARE_*)
   ids/               ULIDs; share ids and secrets (crypto/rand, base64url)
@@ -273,7 +274,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | Table | Key columns | Notes |
 |---|---|---|
 | `users`, `sessions`, `invites`, `passkeys`, `password_resets`, … | as kipitchat | the accounts module's tables |
-| `settings` | key, value | instance values made on first start |
+| `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
 | `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at, visits, bytes_sent, sending_ms, last_sent_at | `visits` the sessions opened, `bytes_sent` what its files sent, `sending_ms` how long its sessions were sending (a session's parallel requests count once), `last_sent_at` its last bytes: the recap; `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
@@ -281,7 +282,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
 | `download_progress` | session_id, position, ranges, done_at | the bytes a session received of each file of its share (`position` -1 for the archive), merged as `"0-100,200-300"` (ends excluded, at most 512 pieces); `done_at` once whole; gone with its session |
 | `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`) or changed the share (`edited`); written by the store in the transaction of the change it records |
-| `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user; one scope in v1, so no scope column yet |
+| `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user, refused while they are banned, kept when they are signed out everywhere or the app leaves kipitid; one scope in v1, so no scope column yet |
 
 A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
 `locked_at` set → locked; else active.

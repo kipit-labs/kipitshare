@@ -87,7 +87,7 @@ Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it
 | `KIPITSHARE_TLS_DOMAINS` | | Built-in TLS for these names (comma-separated) on `KIPITSHARE_ADDR` |
 | `KIPITSHARE_ACME_EMAIL` | | Let's Encrypt contact, optional |
 | `KIPITSHARE_ACME_HTTP_ADDR` | | A plain HTTP listener for HTTP-01 challenges that redirects everything else to https |
-| `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites and password resets; no host, no mail |
+| `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites, password resets and confirming a new email address; no host, no mail: a new address is then taken at once |
 | `KIPITSHARE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Sign in with an OpenID Connect provider ([kipitid](#signing-in-with-kipitid)) |
 | `KIPITSHARE_LOCAL_LOGIN` | `true` | `false`: the provider is the only way in. The sign-in page then goes straight to the provider, except just after signing out or leaving, or when a sign-in there failed. |
 
@@ -168,6 +168,39 @@ Only kipitid's admins and the people in `kipitshare:user` (in kipitid, *People* 
 anyone else stops at kipitid's no-access page. `mfa` makes each of them pass kipitid's second factor first. The
 redirect URI and the poke reach the admin listener in split mode. Then set `KIPITSHARE_OIDC_ISSUER`,
 `_CLIENT_ID` and `_CLIENT_SECRET` here, and `KIPITSHARE_LOCAL_LOGIN=false` to make kipitid the only way in.
+
+Once kipitid's sync wrote its database, kipitshare starts connected to kipitid only, until it leaves it.
+
+### Leaving kipitid
+
+One command takes kipitshare off kipitid and keeps everyone's account, the files, the share links with their
+passwords and limits, and the API tokens. It asks kipitid nothing, so it works once kipitid is gone.
+
+1. Stop kipitshare and back up its database (`kipitshare.db` in the data folder, and `kipitshare.db-wal` if there is
+   one).
+2. With the `KIPITSHARE_OIDC_*` settings still there, run it with the email of the person who will be admin. They must
+   have signed in to kipitshare before:
+
+   ```sh
+   docker compose run --rm kipitshare leave-kipitid ana@example.com
+   ```
+
+3. Remove `KIPITSHARE_OIDC_ISSUER`, `KIPITSHARE_OIDC_CLIENT_ID`, `KIPITSHARE_OIDC_CLIENT_SECRET` and
+   `KIPITSHARE_LOCAL_LOGIN` from the settings, and start kipitshare. Started with them, it connects to kipitid again: run
+   the command again.
+4. The admin opens the link the command printed, within 24 hours, and chooses a password. Run again, the command gives a
+   new link. The admin pages need a second factor made here: see `KIPITSHARE_SECRET_KEY`.
+5. On **People**, those marked *Pending* have no way in yet: *Password link* makes theirs. Someone who had never signed
+   in here types their email with it. Everyone in kipitid is listed, those it kept out of kipitshare too: give a link
+   only to who should reach every file and share.
+
+Everyone who signed in at kipitid is signed out; kipitid's other admins become members, and its bans are kipitshare's,
+for an admin to lift. API tokens keep working, as after any sign-out, but those of someone banned; revoke the ones you no
+longer want on the API tokens page. A command refused or interrupted changes nothing.
+
+To come back, set the same issuer again and restart. Whoever has no password or passkey here signs in at kipitid as
+before; the others are asked to link their account once. Profiles are kipitid's again. A ban taken over when leaving stays
+until an admin lifts it here too.
 
 ## Built-in TLS
 
