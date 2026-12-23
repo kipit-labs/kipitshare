@@ -376,5 +376,18 @@
       "register": "Créez un compte, envoyez le fichier et copiez le lien.",
       "signIn": "Connectez-vous, envoyez le fichier et copiez le lien."
     }
+  },
+  "accounts": {
+    "account": {
+      "deleteDescription": "Votre compte, vos jetons d'API et vos envois inachevés disparaissent pour de bon. Les fichiers et les dossiers, vos partages et l'activité restent, et vos liens continuent de fonctionner : révoquez d'abord ceux que vous ne voulez pas laisser derrière vous.",
+      "deleteConfirmDescription": "C'est définitif. Les fichiers restent, et les liens que vous avez partagés continuent de fonctionner. Tapez votre mot de passe pour confirmer.",
+      "deleteConfirmProvider": "C'est définitif. Les fichiers restent, et les liens que vous avez partagés continuent de fonctionner. Confirmez d'abord que c'est vous chez l'un de vos fournisseurs.",
+      "leaveDescription": "Vos jetons d'API et vos envois inachevés sur {{app}} disparaissent pour de bon. Les fichiers et les dossiers, vos partages et l'activité restent, et vos liens continuent de fonctionner : révoquez d'abord ceux que vous ne voulez pas laisser derrière vous. Votre compte {{name}} reste.",
+      "leaveConfirmHome": "C'est définitif. Les fichiers restent sur {{app}}, et les liens que vous avez partagés continuent de fonctionner. Votre compte {{name}} reste : supprimez-le là-bas pour quitter toutes les apps. Il faudra peut-être vous reconnecter à {{name}} d'abord."
+    },
+    "admin": {
+      "deleteUserDescription": "Son compte, ses jetons d'API et ses envois inachevés disparaissent pour de bon, et la personne est déconnectée. C'est irréversible. Les fichiers et les dossiers, ses partages et l'activité restent sur {{app}}, et ses liens continuent de fonctionner : révoquez ceux à arrêter sur la page Partages.",
+      "deleteUserDescriptionHome": "Ses jetons d'API et ses envois inachevés sur {{app}} disparaissent pour de bon, et la personne en est déconnectée. C'est irréversible. Les fichiers et les dossiers, ses partages et l'activité restent, et ses liens continuent de fonctionner : révoquez ceux à arrêter sur la page Partages. Son compte {{home}} reste et elle peut revenir : bannissez-la pour l'en empêcher. Une personne admin sur {{home}} ne peut pas être bannie et revient admin : retirez-lui d'abord ce rôle là-bas."
+    }
   }
 }
