@@ -9,6 +9,7 @@ import { IconTile } from "@kipit-labs/kipitidy/icon-tile";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
 import { api, type LibraryFile } from "@/lib/api";
+import { FileName } from "@/lib/file-name";
 
 import { NewShareDialog } from "../shares/NewShare";
 
@@ -44,7 +45,7 @@ export function Files({ list, filter, bytes }: { list: LibraryFile[]; filter: st
             <Table>
               <TableHeader className="bg-muted/40">
                 <TableRow>
-                  <TableHead className="pl-4">{t("library.name")}</TableHead>
+                  <TableHead className="w-full pl-4">{t("library.name")}</TableHead>
                   <TableHead className="text-right">{t("library.size")}</TableHead>
                   <TableHead>{t("library.origin")}</TableHead>
                   <TableHead>{t("library.added")}</TableHead>
@@ -69,7 +70,9 @@ export function Files({ list, filter, bytes }: { list: LibraryFile[]; filter: st
                 <Link to={at(d.path)} className="flex min-w-0 flex-1 items-center gap-3">
                   <IconTile icon={Folder} className="size-9" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{d.name}</div>
+                    <div className="truncate font-medium" title={d.name}>
+                      {d.name}
+                    </div>
                     <div className="text-sm text-muted-foreground">
                       {t("library.folderCount", { count: d.files })} · {bytes(d.size)}
                     </div>
@@ -102,14 +105,14 @@ function Path({ dir }: { dir: string }) {
           </Link>
         </li>
         {crumbs(dir).map((c, i, all) => (
-          <li key={c.path} className="flex items-center gap-1">
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          <li key={c.path} className="flex min-w-0 items-center gap-1">
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             {i === all.length - 1 ? (
-              <span aria-current="page" className="font-medium">
+              <span aria-current="page" className="font-medium wrap-anywhere">
                 {c.name}
               </span>
             ) : (
-              <Link to={at(c.path)} className={link}>
+              <Link to={at(c.path)} className={`${link} wrap-anywhere`}>
                 {c.name}
               </Link>
             )}
@@ -126,10 +129,12 @@ function FolderRow({ dir: d, bytes }: { dir: Dir; bytes: Bytes }) {
   // the whole row opens the folder for a pointer; keyboards and screen readers have the link
   return (
     <TableRow className="cursor-pointer" onClick={() => void navigate(at(d.path))}>
-      <TableCell className="py-3 pl-4">
+      <TableCell className="max-w-0 py-3 pl-4">
         <Link to={at(d.path)} className="flex items-center gap-3 font-medium">
           <IconTile icon={Folder} className="size-9" />
-          {d.name}
+          <span className="truncate" title={d.name}>
+            {d.name}
+          </span>
         </Link>
       </TableCell>
       <TableCell className="text-right tabular-nums">{bytes(d.size)}</TableCell>
@@ -152,15 +157,15 @@ function FileRow({ file: f, where, bytes }: { file: LibraryFile; where?: string;
   const count = (n: number) => <span className={n ? "font-medium" : "text-muted-foreground"}>{n}</span>;
   return (
     <TableRow className={f.missingAt ? "opacity-60" : undefined}>
-      <TableCell className="py-3 pl-4">
+      <TableCell className="max-w-0 py-3 pl-4">
         <div className="flex items-center gap-3">
           <IconTile icon={fileIcon(f.path)} className="size-9" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 font-medium">
-              {split(f.path).name}
+              <FileName name={split(f.path).name} />
               {f.missingAt && <Badge variant="destructive">{t("library.missing")}</Badge>}
             </div>
-            {where && <div className="text-xs text-muted-foreground">{where}</div>}
+            {where && <Where path={where} />}
           </div>
         </div>
       </TableCell>
@@ -189,8 +194,8 @@ function FileItem({ file: f, where, bytes }: { file: LibraryFile; where?: string
     <li className={`flex items-center gap-3 p-3 ${f.missingAt ? "opacity-60" : ""}`}>
       <IconTile icon={fileIcon(f.path)} className="size-9" />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{split(f.path).name}</div>
-        {where && <div className="truncate text-xs text-muted-foreground">{where}</div>}
+        <FileName name={split(f.path).name} className="font-medium" />
+        {where && <Where path={where} />}
         <div className="text-sm text-muted-foreground">
           {bytes(f.size)} · {t(`library.from.${f.origin}`)}
           {f.shares > 0 && <> · {t("library.sharesCount", { count: f.shares })}</>}
@@ -203,6 +208,13 @@ function FileItem({ file: f, where, bytes }: { file: LibraryFile; where?: string
     </li>
   );
 }
+
+/** The folder a filter found a file in. */
+const Where = ({ path }: { path: string }) => (
+  <div className="truncate text-xs text-muted-foreground" title={path}>
+    {path}
+  </div>
+);
 
 /** Share opens the New share dialog on a file, or on every file of a folder. */
 function ShareButton({ file, folder, labelled }: { file?: LibraryFile; folder?: string; labelled?: boolean }) {

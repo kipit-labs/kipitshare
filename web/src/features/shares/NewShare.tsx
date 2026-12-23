@@ -139,12 +139,12 @@ function ShareForm({
         {file ? (
           <>
             <p className="text-sm font-medium">{t("shares.file")}</p>
-            <p className="truncate text-sm">{file.path}</p>
+            <p className="text-sm wrap-anywhere">{file.path}</p>
           </>
         ) : given ? (
           <>
             <p className="text-sm font-medium">{t("shares.folder")}</p>
-            <p className="truncate text-sm">{given}</p>
+            <p className="text-sm wrap-anywhere">{given}</p>
             {files.isPending ? (
               <Loading />
             ) : (

@@ -16,6 +16,7 @@ import { Tip } from "@kipit-labs/kipitidy/tooltip";
 import { api, isAdmin, type Share } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
+import { FileName } from "@/lib/file-name";
 import { dateTime, relative } from "@/lib/when";
 
 import { EditShareDialog } from "./EditShare";
@@ -91,7 +92,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
       <Table className="hidden lg:table">
         <TableHeader>
           <TableRow>
-            <TableHead>{t("shares.name")}</TableHead>
+            <TableHead className="w-full">{t("shares.name")}</TableHead>
             <TableHead>{t("shares.state")}</TableHead>
             <TableHead>{t("shares.downloads")}</TableHead>
             <TableHead>{t("shares.ends")}</TableHead>
@@ -101,9 +102,9 @@ function List({ list, now }: { list: Share[]; now: Date }) {
         <TableBody>
           {list.map((s) => (
             <TableRow key={s.id}>
-              <TableCell className="max-w-80">
-                <div className="truncate font-medium">{s.name}</div>
-                <Shared share={s} className="truncate text-xs text-muted-foreground" />
+              <TableCell className="max-w-0">
+                <FileName name={s.name} className="font-medium" />
+                <Shared share={s} className="text-xs text-muted-foreground" />
               </TableCell>
               <TableCell>
                 <StateBadge share={s} />
@@ -126,8 +127,8 @@ function List({ list, now }: { list: Share[]; now: Date }) {
           <li key={s.id} className="space-y-2 p-3">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{s.name}</div>
-                <Shared share={s} className="truncate text-sm text-muted-foreground" />
+                <FileName name={s.name} className="font-medium" />
+                <Shared share={s} className="text-sm text-muted-foreground" />
               </div>
               <Actions share={s} now={now} />
             </div>
@@ -255,5 +256,5 @@ function Actions({ share: s, now }: { share: Share; now: Date }) {
 function Shared({ share, className }: { share: Share; className: string }) {
   const { t } = useTranslation();
   if (share.files.length > 1) return <div className={className}>{t("shares.nFiles", { count: share.files.length })}</div>;
-  return share.name !== share.file.path && <div className={className}>{share.file.path}</div>;
+  return share.name !== share.file.path && <FileName name={share.file.path} className={className} />;
 }
