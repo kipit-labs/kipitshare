@@ -1,4 +1,4 @@
-import { expect, home, mainNav, navTo, test } from "./fixtures";
+import { adminAPI, expect, home, mainNav, navTo, test } from "./fixtures";
 
 // From 768px a sidebar (icons only until 1024px); on phones a tab bar with Library, Shares and Activity, the other
 // pages under More. Each page names the tab and takes the focus to its heading.
@@ -52,6 +52,41 @@ test("back and forward move the focus and the tab's name, a dialog keeps its own
   await page.goForward();
   await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeFocused();
   await expect(page).toHaveTitle("Activity · kipitshare");
+});
+
+// A page opened from a scrolled one shows its top, and so does a folder of the library; back and a reload return to where
+// the page was. A low window, so that every page scrolls.
+test("a page opens at its top and back returns to where it was", async ({ page, account: _, baseURL, phone }) => {
+  await page.setViewportSize({ width: phone ? 390 : 1280, height: 330 });
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const scroll = async (to: number) => {
+    await expect
+      .poll(() => page.evaluate((to) => (scrollTo(0, to), Math.round(scrollY)), to), "the page is long enough")
+      .toBe(to);
+  };
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+  await scroll(300);
+  await mainNav(page).getByRole("link", { name: "Shares", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Shares", level: 1 })).toBeFocused();
+  await expect.poll(y).toBe(0);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeFocused();
+  await expect.poll(y).toBe(300);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeAttached();
+  await expect.poll(y).toBe(300);
+
+  const api = await adminAPI(baseURL); // an empty library has no folders to show
+  expect((await api.post(`/api/v1/files?name=scroll-${Date.now()}.txt`, { data: "hello" })).ok(), "upload").toBeTruthy();
+  await api.dispose();
+  await page.goto("/?in=films/old");
+  const folder = page.getByRole("navigation", { name: "Folder path" }).getByRole("link", { name: "films" });
+  await expect(folder).toBeVisible();
+  await scroll(20);
+  await folder.click();
+  await expect(page).toHaveURL("/?in=films");
+  await expect.poll(y).toBe(0);
 });
 
 // The admin's pages are behind a check of the second factor: the focus waits for their heading.
