@@ -80,7 +80,7 @@ func newLeaving(t *testing.T) *leaving {
 	l.world = connectTo(t, k, alone.restarted(t, withOIDC(k.Provider, false)))
 	people := map[string]string{"sub-ana": "Ana", "sub-bo": "Bo", "sub-oz": "Oz", "sub-cy": "Cy", "sub-di": "Di", "sub-eve": "Eve", "sub-fay": "Fay"}
 	for subject, name := range people {
-		k.SetUser(kipitid.User{Subject: subject, Name: name})
+		k.SetUser(kipitid.User{Subject: subject, Name: name, Picture: "v1"})
 	}
 	l.pull()
 	ana, bo := l.asAdmin("sub-ana"), l.signInFrom(&clienttest.User{Subject: "sub-bo"})
@@ -91,7 +91,7 @@ func newLeaving(t *testing.T) *leaving {
 		l.tokens[subject] = newToken(t, c, subject)
 	}
 	l.fill(ana, bo, eve)
-	k.SetUser(kipitid.User{Subject: "sub-eve", Name: "Eve", Banned: true})
+	k.SetUser(kipitid.User{Subject: "sub-eve", Name: "Eve", Picture: "v1", Banned: true})
 	k.SignOutEverywhere("sub-bo")
 	l.pull()
 	for subject := range people {
@@ -266,9 +266,13 @@ func (l *leaving) checkRows(before, after map[string][]string) {
 	if got := edited(after["identities"], " issuer=left:", " issuer="); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])
 	}
-	const ban = `banned_at=\S.*? ban_reason=|kipitid_banned=\d`
+	const ban = `banned_at=\S.*? ban_reason=|kipitid_banned=\d|picture=\S*`
 	if got, was := edited(after["users"], ban, ""), edited(before["users"], ban, ""); !slices.Equal(got, was) {
 		t.Errorf("users = %v\nwere %v", got, was)
+	}
+	// kipitid's pictures can't be asked for anymore.
+	if had, has := strings.Join(before["users"], "\n"), strings.Join(after["users"], "\n"); !strings.Contains(had, "picture=v1") || strings.Contains(has, "picture=v1") {
+		t.Errorf("pictures: users = %v", after["users"])
 	}
 	if n := len(after["audit_events"]) - len(before["audit_events"]); n != 2 {
 		t.Errorf("%d events in the audit log, want the leave and the link", n)

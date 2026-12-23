@@ -52,7 +52,7 @@ func (s *Store) Leave(ctx context.Context, issuer, adminID string) error {
 			tx.NewRaw("DELETE FROM settings WHERE key = ?", cursorSetting),
 			tx.NewRaw("DELETE FROM sessions WHERE user_id IN "+theirs, issuer),
 			tx.NewRaw("DELETE FROM password_resets WHERE user_id IN "+theirs, issuer),
-			tx.NewRaw("UPDATE users SET link_owed = 0 WHERE id IN "+theirs, issuer),
+			tx.NewRaw("UPDATE users SET link_owed = 0, picture = '' WHERE id IN "+theirs, issuer),
 			tx.NewRaw("DELETE FROM user_groups WHERE name = ? AND (by_provider = 1 OR user_id IN (SELECT id FROM users WHERE kipitid_banned = 1))",
 				accounts.GroupAdmin),
 			tx.NewRaw("INSERT INTO user_groups (user_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING", adminID, accounts.GroupAdmin),

@@ -13,6 +13,8 @@ import (
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/client"
+	"github.com/kipit-labs/kipitid/social"
+	"github.com/kipit-labs/kipitid/social/socialhttp"
 
 	"github.com/kipit-labs/kipitshare/internal/config"
 	"github.com/kipit-labs/kipitshare/internal/domain"
@@ -40,6 +42,8 @@ type Services struct {
 	PasskeysOff bool
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
 	Poke http.HandlerFunc
+	// Picture is a person's picture of that version, from kipitid; nil when not connected to it.
+	Picture func(ctx context.Context, userID, version string) ([]byte, error)
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
 	Kipitid bool
 }
@@ -68,6 +72,9 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 		mux.HandleFunc("POST "+client.PokePath, s.Poke)
 	}
 	a.mountAccounts(mux, s)
+	pictures := socialhttp.Options{Picture: s.Picture, WriteError: a.failPicture,
+		CurrentUser: func(r *http.Request) (string, bool) { u, _, ok := a.acc.User(r); return u.ID, ok }}
+	mux.HandleFunc(socialhttp.PictureRoute, pictures.ServePicture)
 	a.mountLibrary(mux, s.Library, s.ChunkMax)
 	a.mountShares(mux, s.Shares)
 	a.mountTokens(mux, s.Tokens, s.Shares)
@@ -79,6 +86,14 @@ func New(s Services, cfg config.Config, log *slog.Logger) *API {
 }
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }
+
+// failPicture is fail for the social module's error of a picture nobody has, which kipitshare's domain doesn't know.
+func (a *API) failPicture(w http.ResponseWriter, _ *http.Request, err error) {
+	if errors.Is(err, social.ErrNotFound) {
+		err = domain.ErrNotFound
+	}
+	a.fail(w, err)
+}
 
 func (a *API) fail(w http.ResponseWriter, err error) { fail(a.log, w, err) }
 

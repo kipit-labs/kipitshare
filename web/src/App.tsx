@@ -21,7 +21,7 @@ import { Loading } from "@kipit-labs/kipitidy/loading";
 import { usePageTitle } from "@kipit-labs/kipitidy/page-title";
 
 import { isLanguage, setLanguage } from "@/i18n";
-import { fetcher } from "@/lib/api";
+import { fetcher, pictureOf } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 
 /** Signed out, a page load of / is the homepage (web/home.go): the sign-in page has an address of its own. */
@@ -56,6 +56,7 @@ export function App() {
       paths={paths}
       providers={false}
       usernames={false}
+      picture={pictureOf}
       onLanguage={onLanguage}
     >
       <Screen />

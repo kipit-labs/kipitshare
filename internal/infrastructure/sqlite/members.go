@@ -28,7 +28,8 @@ func (s *Store) HandOver(ctx context.Context, i accounts.ExternalIdentity) error
 		q := tx.NewUpdate().Model((*userRow)(nil)).Set("link_owed = 1")
 		if found {
 			q = q.Set("name = ?", person.Name).Set("language = ?", person.Language).
-				Set("kipitid_banned = ?", person.KipitidBanned).Set("sessions_revoked_at = ?", person.SessionsRevokedAt)
+				Set("kipitid_banned = ?", person.KipitidBanned).Set("sessions_revoked_at = ?", person.SessionsRevokedAt).
+				Set("picture = ?", person.Picture)
 		}
 		if err := affected(q.Where("id = ?", i.UserID).Exec(ctx)); err != nil {
 			return err
@@ -73,7 +74,7 @@ func (s *Store) LeaveUser(ctx context.Context, id string) error {
 			return mapErr(err)
 		}
 		person := userRow{ID: u.ID, Name: u.Name, Language: u.Language, CreatedAt: u.CreatedAt,
-			SessionsRevokedAt: u.SessionsRevokedAt, KipitidBanned: u.KipitidBanned}
+			SessionsRevokedAt: u.SessionsRevokedAt, KipitidBanned: u.KipitidBanned, Picture: u.Picture}
 		if _, err := tx.NewInsert().Model(&person).Exec(ctx); err != nil {
 			return mapErr(err)
 		}

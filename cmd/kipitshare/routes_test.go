@@ -69,6 +69,8 @@ var ownRoutes = map[string]access{
 	"GET /api/auth/oidc/callback": public,
 	"POST /api/kipitid/poke":      public,
 
+	"GET /api/social/people/{id}/picture": member,
+
 	"GET /api/v1/files":                member,
 	"POST /api/v1/files":               member,
 	"DELETE /api/v1/files/{id}":        member,
