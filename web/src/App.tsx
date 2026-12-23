@@ -18,6 +18,7 @@ import {
 } from "@kipit-labs/accounts";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { Loading } from "@kipit-labs/kipitidy/loading";
+import { usePageTitle } from "@kipit-labs/kipitidy/page-title";
 
 import { isLanguage, setLanguage } from "@/i18n";
 import { fetcher } from "@/lib/api";
@@ -67,6 +68,7 @@ function Screen() {
   useEffect(() => {
     if (isLanguage(language)) setLanguage(language);
   }, [language]);
+  usePageTitle(auth.data?.user ? undefined : ""); // signed out, the tab drops the name of the page left
   if (auth.isPending) return <Loading className="min-h-svh items-center" />;
   if (auth.isError || !auth.data)
     return (
