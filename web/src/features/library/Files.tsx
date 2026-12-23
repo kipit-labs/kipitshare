@@ -5,11 +5,11 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { Badge } from "@kipit-labs/kipitidy/badge";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
+import { FileName } from "@kipit-labs/kipitidy/file-name";
 import { IconTile } from "@kipit-labs/kipitidy/icon-tile";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
 import { api, type LibraryFile } from "@/lib/api";
-import { FileName } from "@/lib/file-name";
 
 import { NewShareDialog } from "../shares/NewShare";
 

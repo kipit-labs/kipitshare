@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { adminAPI, expect, test } from "./fixtures";
 
@@ -15,6 +15,15 @@ const tooWide = (page: Page) =>
       })
       .map((el) => `${el.tagName} ${el.className}: ${el.scrollWidth} > ${el.clientWidth}`),
   );
+
+/** el's text, inside el, and el inside the screen. */
+async function expectFits(el: Locator, what: string) {
+  await expect(el).toBeVisible();
+  // The dialogs and lists slide or zoom in: polled until they settle.
+  await expect
+    .poll(() => el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth), what)
+    .toBe(true);
+}
 
 const spaced = "The whole concert of the summer with every encore and the talk after it recorded from the third row, both evenings";
 const unspaced = spaced.replaceAll(/\W+/g, "_");
@@ -42,9 +51,26 @@ test("long file names fit the screen", async ({ admin, page, baseURL, phone }, i
   await api.dispose();
   const entry = (name: string) => admin.getByRole(phone ? "listitem" : "row").filter({ hasText: name }).first();
 
+  /** The open dialog titled title fits, its title too; closes it. */
+  const dialogFits = async (title: string) => {
+    const dialog = admin.getByRole("dialog", { name: title }).or(admin.getByRole("alertdialog", { name: title }));
+    await expectFits(dialog, title);
+    await expectFits(dialog.getByRole("heading", { name: title }), title);
+    await admin.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  };
+
   await admin.goto("/");
   await expect(entry(folder)).toBeVisible();
   expect(await tooWide(admin), "library").toEqual([]);
+  // an upload's row
+  const uploaded = `${info.project.name}-${info.repeatEachIndex}-${Date.now()}_${unspaced}.mkv`;
+  await admin.getByLabel("Upload", { exact: true }).setInputFiles({ name: uploaded, mimeType: "video/x-matroska", buffer: Buffer.from("a") });
+  const uploading = admin.getByRole("region", { name: "Uploading" }); // the admin's from the other project too
+  await expect(uploading.getByRole("button", { name: `Hide ${uploaded}` })).toBeVisible(); // it is done
+  await expect(uploading.getByTitle(uploaded, { exact: true }).getByText(".mkv", { exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await tooWide(admin), "upload").toEqual([]);
+
   await admin.getByRole("link", { name: folder }).click();
   for (const name of names) {
     await expect(entry(name).getByTitle(name, { exact: true })).toBeVisible();
@@ -62,9 +88,32 @@ test("long file names fit the screen", async ({ admin, page, baseURL, phone }, i
   await expect(entry(names[0])).toBeVisible();
   expect(await tooWide(admin), "filter").toEqual([]);
 
+  await entry(names[1]).getByRole("button", { name: `Delete ${folder}/${names[1]}` }).click();
+  await dialogFits(`Delete ${folder}/${names[1]}?`);
+
   await admin.goto("/shares");
   for (const name of [folder, ...names]) await expect(entry(name)).toBeVisible();
   expect(await tooWide(admin), "shares").toEqual([]);
+  for (const [button, title] of [
+    [`Recap of ${names[1]}`, `${names[1]}: recap`],
+    [`Edit ${names[1]}`, `Edit ${names[1]}`],
+    [`Revoke ${names[1]}`, `Revoke ${names[1]}?`],
+  ]) {
+    await entry(names[1]).getByRole("button", { name: button }).click();
+    await dialogFits(title);
+  }
+
+  // the folder select: its open list, then the folder picked
+  await admin.getByRole("button", { name: "New share" }).first().click();
+  await admin.getByRole("radio", { name: "A folder" }).click();
+  const select = admin.getByRole("combobox", { name: "Folder" });
+  await select.click();
+  const option = admin.getByRole("option", { name: folder });
+  await expectFits(option, "folder select, open");
+  await option.click();
+  await expect(select).toContainText(folder);
+  await expectFits(select, "folder select, picked");
+  expect(await tooWide(admin), "folder select").toEqual([]);
 
   await admin.goto("/activity");
   await expect(entry(names[0])).toBeVisible();
