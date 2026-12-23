@@ -3,7 +3,7 @@ import { useErrorToast, useSignOut } from "@kipit-labs/accounts";
 import { Activity, HardDrive, KeyRound, Library, LogOut, Settings, Share2, ShieldCheck, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
 import { formatBytes } from "@kipit-labs/kipitidy/file-picker";
@@ -88,6 +88,8 @@ export function Layout() {
     >
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 lg:px-8">
         <Outlet />
+        {/* a page or a library folder opens at its top; back, forward and a reload return to where it was */}
+        <ScrollRestoration />
       </div>
     </AppShell>
   );
