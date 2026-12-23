@@ -312,6 +312,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		}
 		services.Poke = puller.Poke
 		services.Kipitid = true
+		services.Picture = puller.Picture
 		go func() {
 			if err := app.sync(ctx); err != nil && ctx.Err() == nil {
 				log.Warn("kipitid's first sync", "err", err)

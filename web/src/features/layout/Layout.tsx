@@ -13,7 +13,7 @@ import { useSidebar } from "@kipit-labs/kipitidy/sidebar";
 import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
 import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
-import { api, isAdmin, type Status } from "@/lib/api";
+import { api, isAdmin, pictureOf, type Status } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 
 /** Each nav entry with the paths that are its pages; a path matches itself and what is under it. */
@@ -122,7 +122,7 @@ function UserMenu() {
   const { setOpenMobile } = useSidebar();
   const signOut = useSignOut(useErrorToast()());
   return (
-    <SidebarUser person={me} detail={me.email} label={t("nav.user", { name: me.name })}>
+    <SidebarUser person={me} src={pictureOf(me)} detail={me.email} label={t("nav.user", { name: me.name })}>
       <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
         <Link to="/settings">
           <UserRound aria-hidden />

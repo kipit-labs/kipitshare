@@ -175,6 +175,9 @@ Whether an admin needs a second factor is set at both: kipitid's `KIPITID_ADMIN_
 is an admin for the apps at all, kipitshare's `KIPITSHARE_ADMIN_MFA` whether its own admin pages take one. The stricter
 of the two holds.
 
+People's pictures at kipitid (0.10 or later) show here too. Someone blocked at kipitid or in another app isn't kept
+from anything here: every account sees all the files, all the shares and the activity.
+
 Once kipitid's sync wrote its database, kipitshare starts connected to kipitid only, until it leaves it.
 
 ### Leaving kipitid

@@ -68,7 +68,7 @@ func TestSynced(t *testing.T) {
 	}
 }
 
-// What the puller might ask of no friendships: there are none.
+// What the puller might ask of no friendships: there are none, and no blocks.
 func TestNoFriendships(t *testing.T) {
 	ctx := t.Context()
 	var f NoFriendships
@@ -80,5 +80,11 @@ func TestNoFriendships(t *testing.T) {
 	}
 	if cs, err := f.ListConnections(ctx, "a"); err != nil || len(cs) != 0 {
 		t.Errorf("connections = %+v, %v", cs, err)
+	}
+	if a, b, err := f.BlocksBetween(ctx, "a", "b"); a || b || err != nil {
+		t.Errorf("blocks between = %v, %v, %v", a, b, err)
+	}
+	if ps, err := f.ListBlocks(ctx, "a"); err != nil || len(ps) != 0 {
+		t.Errorf("blocks = %+v, %v", ps, err)
 	}
 }
