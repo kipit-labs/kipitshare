@@ -95,7 +95,7 @@ function List({ list, now }: { list: ActivityEvent[]; now: Date }) {
         <TableBody>
           {list.map((e) => (
             <TableRow key={e.id}>
-              <TableCell className="max-w-xl">
+              <TableCell className="w-full whitespace-normal">
                 <Line event={e} />
               </TableCell>
               <TableCell className="font-mono text-sm text-muted-foreground">{e.ip}</TableCell>
@@ -129,7 +129,7 @@ function Line({ event: e }: { event: ActivityEvent }) {
   return (
     <div className="flex min-w-0 items-start gap-2">
       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 wrap-anywhere">
         {t(`activity.events.${e.kind}`, { name, who: e.detail })}
         {e.kind === "ended" && e.detail && <span className="text-muted-foreground"> · {t(`activity.reason.${e.detail}`)}</span>}
       </span>

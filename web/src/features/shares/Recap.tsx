@@ -12,6 +12,7 @@ import {
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
 import type { Share } from "@/lib/api";
+import { FileName } from "@/lib/file-name";
 import { dateTime, duration, relative } from "@/lib/when";
 
 /** What a share's recipients did with it: visits, downloads, what it sent and how fast, and each file's downloads. */
@@ -63,7 +64,7 @@ export function RecapDialog({ share: s, now, trigger }: { share: Share; now: Dat
             <ul className="divide-y rounded-lg border text-sm">
               {s.files.map((f) => (
                 <li key={f.id} className="flex items-center gap-3 p-2.5">
-                  <span className="min-w-0 flex-1 truncate">{f.path}</span>
+                  <FileName name={f.path} className="flex-1" />
                   <span className="shrink-0 text-muted-foreground tabular-nums">{formatBytes(f.size, lang)}</span>
                   <span className="w-28 shrink-0 text-right tabular-nums">{t("shares.nDownloads", { count: f.downloads })}</span>
                 </li>
