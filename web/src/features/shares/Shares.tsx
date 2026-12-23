@@ -7,6 +7,7 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
 import { CopyButton } from "@kipit-labs/kipitidy/copy-button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
+import { FileName } from "@kipit-labs/kipitidy/file-name";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
@@ -16,7 +17,6 @@ import { Tip } from "@kipit-labs/kipitidy/tooltip";
 import { api, isAdmin, type Share } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
-import { FileName } from "@/lib/file-name";
 import { dateTime, relative } from "@/lib/when";
 
 import { EditShareDialog } from "./EditShare";

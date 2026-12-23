@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@kipit-labs/kipitidy/badge";
+import { FileName } from "@kipit-labs/kipitidy/file-name";
 import { formatBytes } from "@kipit-labs/kipitidy/file-picker";
 import {
   ResponsiveSheet,
@@ -12,7 +13,6 @@ import {
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
 import type { Share } from "@/lib/api";
-import { FileName } from "@/lib/file-name";
 import { dateTime, duration, relative } from "@/lib/when";
 
 /** What a share's recipients did with it: visits, downloads, what it sent and how fast, and each file's downloads. */
