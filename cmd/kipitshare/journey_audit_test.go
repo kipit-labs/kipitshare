@@ -44,6 +44,23 @@ func TestJourneyAdminMFAOptionalAtKipitid(t *testing.T) {
 	}
 }
 
+// The audit log's retention never touches the activity of shares and files, which has its own.
+func TestJourneyAuditRetentionLeavesActivity(t *testing.T) {
+	app := newTestAppWith(t, func(c *config.Config) { c.AuditRetention = 24 * time.Hour })
+	admin := app.setUp(t)
+	app.clock.add(time.Until(app.clock.Now()) - 48*time.Hour) // the app's time, two days before the accounts'
+	want(t, "upload", admin.do("POST", "/api/v1/files?name=film.mkv", "bytes", nil), http.StatusCreated)
+	app = app.restarted(t, func(c *config.Config) { c.AuditRetention = 24 * time.Hour })
+	c := app.client(t)
+	want(t, "an event, which prunes", c.do("POST", "/api/auth/login", map[string]string{"email": "eve@kipitshare.test", "password": password}, nil),
+		http.StatusUnauthorized)
+	var events []struct{ Kind string }
+	want(t, "the activity", admin.do("GET", "/api/v1/history", nil, &events), http.StatusOK)
+	if len(events) != 1 || events[0].Kind != "upload" {
+		t.Errorf("activity = %+v", events)
+	}
+}
+
 // The audit log goes back a year unless KIPITSHARE_AUDIT_RETENTION_DAYS says otherwise.
 func TestJourneyAuditRetention(t *testing.T) {
 	for name, tc := range map[string]struct {

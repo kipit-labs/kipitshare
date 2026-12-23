@@ -51,6 +51,24 @@ test("an account made before kipitid links to it with its password, once", async
   expect((await page.request.post("/api/auth/login", { data: { email: account.email, password: PASSWORD } })).ok()).toBe(false);
 });
 
+// What kipitid holds is to read here, with the way to change it there. The fake kipitid has no sync: the state says it.
+test("kipitid's people read their profile here and change it there", async ({ page }) => {
+  await page.route("**/api/auth/state", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), atKipitid: true, account: "https://id.example.com/account?from=kipitshare" } });
+  });
+  await page.goto("/login");
+  await signInAtProvider(page, `e2e-${crypto.randomUUID()}@e2e.test`, { name: "Ana" });
+  await expect(home(page)).toBeVisible();
+  await openSettings(page);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("group", { name: "Name" })).toHaveText(/Ana/);
+  await expect(main.getByRole("textbox")).toHaveCount(0);
+  await expect(main.getByRole("radio", { name: "Français" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /^Change (email|password)$/ })).toHaveCount(0);
+  await expect(main.locator('a[href="https://id.example.com/account?from=kipitshare"]').first()).toBeVisible();
+});
+
 // A failed sign-in at the provider lands on the sign-in page with its code, which the page says in words.
 test("a failed sign-in at kipitid says what went wrong", async ({ page }) => {
   await page.goto("/?external_error=oidc_expired");

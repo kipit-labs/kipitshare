@@ -95,10 +95,16 @@ func TestJourneyKipitidProfile(t *testing.T) {
 	if err := w.k.Befriend("sub-ana", "sub-bo", true); err != nil {
 		t.Fatal(err)
 	}
-	var st struct{ Account string }
+	var st struct {
+		Account   string
+		AtKipitid bool
+	}
 	want(t, "state", ana.do("GET", "/api/auth/state", nil, &st), http.StatusOK)
 	if st.Account != w.k.URL+"/account?from=kipitshare" {
 		t.Errorf("account page = %q", st.Account)
+	}
+	if !st.AtKipitid { // the account page then shows what is refused below to read only
+		t.Error("the state doesn't say kipitid holds the profile")
 	}
 	for _, field := range []map[string]any{{"name": "Ana B"}, {"language": "fr"}} {
 		want(t, "profile here", ana.do("PATCH", "/api/me", field, nil), http.StatusForbidden, "profile_at_provider")
