@@ -71,7 +71,12 @@ func TestJourneySeveralFiles(t *testing.T) {
 	if strings.Join(got, " ") != "Holidays/day1/a.jpg=aaa Holidays/day2/b.jpg=bbbb Holidays/notes.txt=n" {
 		t.Errorf("archive: %v", got)
 	}
-	if s := adm.shares("ended")[sh.ID]; s.Downloads != 1 || s.EndReason != "limit" {
+	// The archive outgrows the server's write buffer: its last byte is here before the download is counted.
+	s := adm.shares("ended")[sh.ID]
+	for end := time.Now().Add(5 * time.Second); s.Downloads == 0 && time.Now().Before(end); {
+		s = adm.shares("ended")[sh.ID]
+	}
+	if s.Downloads != 1 || s.EndReason != "limit" {
 		t.Fatalf("after the archive: %+v", s)
 	}
 
