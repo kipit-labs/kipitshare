@@ -66,6 +66,7 @@ export default defineConfig({
         KIPITSHARE_APP_URL: MAIL_APP,
         KIPITSHARE_SETUP_TOKEN: SETUP_TOKEN,
         KIPITSHARE_REGISTRATION_ENABLED: "true",
+        KIPITSHARE_ADMIN_MFA: "false", // its admin has no second factor (e2e/audit.e2e.ts)
         KIPITSHARE_REAL_IP_HEADER: "X-Real-IP",
         KIPITSHARE_TRUSTED_PROXIES: "127.0.0.1,::1",
         KIPITSHARE_SMTP_HOST: "127.0.0.1",

@@ -18,6 +18,9 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/passkeys"
+	"github.com/kipit-labs/kipitid/accounts/security"
+	"github.com/kipit-labs/kipitid/accounts/smtp"
 	kipitidclient "github.com/kipit-labs/kipitid/client"
 	"golang.org/x/crypto/acme/autocert"
 
@@ -25,11 +28,9 @@ import (
 	httpdelivery "github.com/kipit-labs/kipitshare/internal/delivery/http"
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/ids"
+	"github.com/kipit-labs/kipitshare/internal/infrastructure/argon2"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/files"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/kipitid"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/passkeys"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/security"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/smtp"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
@@ -228,7 +229,8 @@ func deviceKey(ctx context.Context, st domain.SettingRepository) ([]byte, error)
 // accountOptions are the accounts module's options any use of it here needs, the leave command's too.
 func accountOptions(cfg config.Config, log *slog.Logger) accounts.Options[domain.User] {
 	return accounts.Options[domain.User]{Account: func(u *domain.User) *accounts.Account { return &u.Account },
-		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitshare", AppURL: cfg.AppURL}
+		Hasher: security.NewBcryptHasher(0), Log: log, NewID: ids.New, Name: "kipitshare", AppURL: cfg.AppURL,
+		AdminMFAOptional: cfg.AdminMFAOptional, AuditRetention: cfg.AuditRetention}
 }
 
 func homeProvider(issuer string) *accounts.Provider {
@@ -241,7 +243,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	opts := accountOptions(cfg, log)
 	opts.SetupToken, opts.SetupTokenName, opts.Registration = cfg.SetupToken, "KIPITSHARE_SETUP_TOKEN", cfg.RegistrationEnabled
 	opts.LocalOff, opts.KeyName = cfg.LocalLoginOff, "KIPITSHARE_SECRET_KEY"
-	if v, err := passkeys.New(cfg.AppURL); err != nil {
+	if v, err := passkeys.New(cfg.AppURL, "kipitshare"); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
 		opts.Passkeys = v
@@ -290,7 +292,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	go lib.Run(ctx, cfg.ScanInterval)
-	sh := shares.NewService(st, st, lib, vol, security.Argon2{}, clock, log, cfg.PublicURL)
+	sh := shares.NewService(st, st, lib, vol, argon2.Hasher{}, clock, log, cfg.PublicURL)
 	if err := sh.Sweep(ctx); err != nil {
 		_ = vol.Close()
 		return wired{}, err
@@ -340,9 +342,9 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 
 // noSecondFactor logs, as an error, a server where admins can't open the admin pages: they need a second factor, and
 // none can be set up here. kipitshare starts all the same, as kipitid does: members aren't held back. With local login
-// off, admins are the provider's, and its second factor counts.
+// off, admins are the provider's, and its second factor counts. With KIPITSHARE_ADMIN_MFA=false none is needed.
 func noSecondFactor(opts accounts.Options[domain.User], log *slog.Logger) {
-	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff {
+	if opts.Secrets == nil && opts.Passkeys == nil && !opts.LocalOff && !opts.AdminMFAOptional {
 		log.Error("admins can't open the admin pages: they need a second factor and none can be set up. Set KIPITSHARE_SECRET_KEY " +
 			"(authenticator apps), or KIPITSHARE_APP_URL at a host name over HTTPS (passkeys)")
 	}

@@ -8,17 +8,17 @@ import (
 	"testing"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/passkeys"
+	"github.com/kipit-labs/kipitid/accounts/security"
 
 	"github.com/kipit-labs/kipitshare/internal/config"
 	"github.com/kipit-labs/kipitshare/internal/domain"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/passkeys"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/security"
 )
 
 // Admins need a second factor for the admin pages: a server where none can be set up says so at start, as an error,
 // and what to set. With local login off, the provider's second factor counts.
 func TestNoSecondFactor(t *testing.T) {
-	pk, err := passkeys.New("https://share.example.com")
+	pk, err := passkeys.New("https://share.example.com", "kipitshare")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +34,7 @@ func TestNoSecondFactor(t *testing.T) {
 		"passkeys":             {opts: accounts.Options[domain.User]{Passkeys: pk}},
 		"authenticator apps":   {opts: accounts.Options[domain.User]{Secrets: sealer}},
 		"the provider's, only": {opts: accounts.Options[domain.User]{LocalOff: true}},
+		"none needed":          {opts: accounts.Options[domain.User]{AdminMFAOptional: true}},
 	} {
 		var buf bytes.Buffer
 		noSecondFactor(tt.opts, slog.New(slog.NewTextHandler(&buf, nil)))

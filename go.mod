@@ -3,8 +3,7 @@ module github.com/kipit-labs/kipitshare
 go 1.26.11
 
 require (
-	github.com/go-webauthn/webauthn v0.18.2
-	github.com/kipit-labs/kipitid/accounts v0.6.1
+	github.com/kipit-labs/kipitid/accounts v0.7.0
 	github.com/kipit-labs/kipitid/client v0.5.0
 	github.com/kipit-labs/kipitid/social v0.2.0
 	github.com/oklog/ulid/v2 v2.1.2
@@ -21,6 +20,7 @@ require (
 	github.com/fxamacker/cbor/v2 v2.9.4 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-webauthn/webauthn v0.18.2 // indirect
 	github.com/go-webauthn/x v0.3.1 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect

@@ -200,7 +200,7 @@ internal/
   infrastructure/
     sqlite/          bun models and repositories; WAL, 1 conn, goose, pre-migrate snapshot
     files/           the volume: os.Root on /data/library, .incoming, statfs, rename, remove
-    security/        argon2id for share passwords; bcrypt and TOTP sealing for accounts, as kipitchat
+    argon2/          share passwords; what the accounts need (bcrypt, sealing, passkeys, SMTP) comes with their module
   delivery/http/
     public.go        /d/* routes and the download bundle
     api.go           /api/v1, Bearer or session, error codes (apiCodes)

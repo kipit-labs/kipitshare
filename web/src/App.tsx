@@ -25,7 +25,10 @@ import { fetcher } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 
 /** Signed out, a page load of / is the homepage (web/home.go): the sign-in page has an address of its own. */
-const paths = { signIn: "/login" };
+const paths = {
+  signIn: "/login",
+  audit: (email?: string) => `/admin/audit?${new URLSearchParams(email ? { email } : {})}`,
+};
 const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
 /** The accounts package's pages on kipitshare's router and requests; with a provider, it is the home one. */
@@ -44,7 +47,10 @@ export function App() {
           kipitshare
         </span>
       }
-      navigate={(href, options) => void navigate(href, options)}
+      navigate={(href, options) =>
+        // the audit log's filters are its query: they don't scroll the page
+        void navigate(href, { ...options, preventScrollReset: href.split("?")[0] === window.location.pathname })
+      }
       fetcher={fetcher}
       home={home}
       paths={paths}

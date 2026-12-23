@@ -4,6 +4,9 @@ import (
 	"net/netip"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
 )
 
 func TestPrefixes(t *testing.T) {
@@ -109,5 +112,31 @@ func TestLoadTLS(t *testing.T) {
 	t.Setenv("KIPITSHARE_TLS_DOMAINS", "")
 	if _, err := Load(); err == nil {
 		t.Error("an ACME listener without TLS domains was accepted")
+	}
+}
+
+// Only the exact word turns the admins' second factor off, so a typo keeps it on.
+func TestAdminMFA(t *testing.T) {
+	for v, optional := range map[string]bool{"": false, "true": false, "False": false, "0": false, "no": false, "false": true} {
+		t.Setenv("KIPITSHARE_ADMIN_MFA", v)
+		if c, err := Load(); err != nil || c.AdminMFAOptional != optional {
+			t.Errorf("%q: optional %v (%v)", v, c.AdminMFAOptional, err)
+		}
+	}
+}
+
+func TestAuditRetention(t *testing.T) {
+	const day = 24 * time.Hour
+	for v, want := range map[string]time.Duration{"": 365 * day, "30": 30 * day, "0": accounts.KeepAudit} {
+		t.Setenv("KIPITSHARE_AUDIT_RETENTION_DAYS", v)
+		if c, err := Load(); err != nil || c.AuditRetention != want {
+			t.Errorf("%q: %v (%v), want %v", v, c.AuditRetention, err, want)
+		}
+	}
+	for _, v := range []string{"-1", "a year", "1.5", "213504"} { // the last overflows into under a day
+		t.Setenv("KIPITSHARE_AUDIT_RETENTION_DAYS", v)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q was accepted", v)
+		}
 	}
 }
