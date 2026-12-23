@@ -353,8 +353,22 @@ func (l *leaving) withoutKipitid(app *testApp, out string) string {
 	// Run again with kipitid out of the settings, the command gives a new link.
 	t.Setenv("KIPITSHARE_DATA_DIR", filepath.Dir(l.path))
 	t.Setenv("KIPITSHARE_APP_URL", appURL)
-	if err := leaveCmd([]string{"sub-ana@kipitshare.test"}); err != nil {
-		t.Errorf("run again: %v", err)
+	// It keeps the audit log as long as the server does, and prunes it as the server would.
+	old := accounts.AuditEvent{Kind: accounts.AuditSignInFailed, Email: "old@kipitshare.test", At: time.Now().AddDate(-2, 0, 0)}
+	if err := app.st.Record(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		days string
+		kept bool
+	}{{"0", true}, {"", false}} {
+		t.Setenv("KIPITSHARE_AUDIT_RETENTION_DAYS", c.days)
+		if err := leaveCmd([]string{"sub-ana@kipitshare.test"}); err != nil {
+			t.Errorf("run again: %v", err)
+		}
+		if log, err := app.st.ListAudit(t.Context(), accounts.AuditFilter{Email: old.Email}, "", 2); err != nil || (len(log) == 1) != c.kept {
+			t.Errorf("retention %q: %d old events left (%v)", c.days, len(log), err)
+		}
 	}
 	want(t, "ana, still in", ana.do("GET", "/api/admin/users", nil, nil), http.StatusOK)
 	return code
