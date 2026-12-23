@@ -31,6 +31,41 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
   await expect(home(page)).toBeFocused();
 });
 
+// Back and forward are page changes like a click on a link. A page load leaves the focus where it is; a dialog keeps it
+// and gives it back to what opened it.
+test("back and forward move the focus and the tab's name, a dialog keeps its own", async ({ page, account: _ }) => {
+  await page.goto("/tokens");
+  const tokens = page.getByRole("heading", { name: "API tokens", level: 1 });
+  await expect(tokens).toBeVisible();
+  await expect(tokens).not.toBeFocused();
+  await navTo(page, "Activity");
+  await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeFocused();
+  await page.goBack();
+  await expect(tokens).toBeFocused();
+  await expect(page).toHaveTitle("API tokens · kipitshare");
+
+  await page.getByRole("button", { name: "New token" }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "New token" })).toBeFocused();
+
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Activity · kipitshare");
+});
+
+// The admin's pages are behind a check of the second factor: the focus waits for their heading.
+test("the admin's page takes the focus and names the tab", async ({ admin }) => {
+  await admin.goto("/");
+  await navTo(admin, "Members and invites");
+  await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeFocused();
+  await expect(admin).toHaveTitle("Members and invites · kipitshare");
+  await admin.getByRole("link", { name: "Invite someone" }).click();
+  await expect(admin).toHaveURL("/admin/invites");
+  await expect(admin.getByRole("heading", { name: "People" })).toBeHidden();
+  await expect(admin.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
 // Nothing pushes a page wider than the screen: no sideways scrolling.
 test("pages fit the screen", async ({ page, account: _ }) => {
   for (const path of ["/", "/shares", "/activity", "/tokens", "/settings"]) {
@@ -48,6 +83,10 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Bibliothèque", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("Bibliothèque · kipitshare");
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Partages", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Partages", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Partages · kipitshare");
 });
 
 // The sidebar, on phones the More panel, says which release runs and who is signed in, whose menu signs out.
@@ -60,4 +99,5 @@ test("the sidebar shows the version and the user's menu", async ({ page, account
   await user.click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page).toHaveTitle("kipitshare");
 });

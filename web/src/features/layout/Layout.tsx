@@ -1,20 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { useErrorToast, useSignOut } from "@kipit-labs/accounts";
 import { Activity, HardDrive, KeyRound, Library, LogOut, Settings, Share2, ShieldCheck, UserRound } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@kipit-labs/kipitidy/dropdown-menu";
 import { formatBytes } from "@kipit-labs/kipitidy/file-picker";
+import { usePageFocus } from "@kipit-labs/kipitidy/page-focus";
+import { usePageTitle } from "@kipit-labs/kipitidy/page-title";
 import { useSidebar } from "@kipit-labs/kipitidy/sidebar";
 import { SidebarBrand } from "@kipit-labs/kipitidy/sidebar-brand";
 import { SidebarUser } from "@kipit-labs/kipitidy/sidebar-user";
 
 import { api, isAdmin, type Status } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { focusHeading } from "@/lib/focus";
-import { setTitle } from "@/lib/title";
 
 /** Each nav entry with the paths that are its pages; a path matches itself and what is under it. */
 const groups = [
@@ -60,19 +60,9 @@ export function Layout() {
         ...(i.href === "/shares" && locked > 0 && { badge: locked, badgeLabel: t("nav.locked", { count: locked }) }),
       })),
   }));
-  // The page names the tab; a page swapped in takes the focus to its heading, as a page load would leave it at the
-  // top, so screen readers say where they are and the keyboard starts there.
   const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths));
-  useEffect(() => setTitle(item ? t(item.label) : ""), [item, t]);
-  const main = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    focusHeading(main.current);
-  }, [path]);
+  usePageTitle(item ? t(item.label) : "");
+  usePageFocus(path);
   return (
     <AppShell
       nav={nav}
@@ -96,10 +86,7 @@ export function Layout() {
         />
       }
     >
-      <div
-        ref={main}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 lg:px-8 [&_h1]:outline-none"
-      >
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 lg:px-8">
         <Outlet />
       </div>
     </AppShell>

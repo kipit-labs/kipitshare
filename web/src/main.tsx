@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { toast } from "sonner";
 import { noteStepUp } from "@kipit-labs/accounts";
+import { setPageTitle } from "@kipit-labs/kipitidy/page-title";
 import { Toaster } from "@kipit-labs/kipitidy/sonner";
 import { TooltipProvider } from "@kipit-labs/kipitidy/tooltip";
 
@@ -76,6 +77,8 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+setPageTitle({ app: "kipitshare" });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
