@@ -18,13 +18,13 @@ import (
 
 	"github.com/kipit-labs/kipitid/accounts"
 	"github.com/kipit-labs/kipitid/accounts/accountstest"
+	"github.com/kipit-labs/kipitid/accounts/passkeys"
+	"github.com/kipit-labs/kipitid/accounts/security"
 
 	"github.com/kipit-labs/kipitshare/internal/config"
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/ids"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/files"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/passkeys"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/security"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/sqlite"
 	"github.com/kipit-labs/kipitshare/internal/usecase/library"
 	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
@@ -85,7 +85,7 @@ func newAPIWith(t *testing.T, set func(*config.Config)) *API {
 	cfg := config.Config{SetupToken: "setup", AppURL: "http://example.com", PublicURL: "https://get.example.com"}
 	set(&cfg)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	pk, err := passkeys.New(cfg.AppURL)
+	pk, err := passkeys.New(cfg.AppURL, "kipitshare")
 	if err != nil {
 		t.Fatal(err)
 	}

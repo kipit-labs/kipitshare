@@ -78,7 +78,9 @@ Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it
 | `KIPITSHARE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `KIPITSHARE_SETUP_TOKEN` | made up and logged | The token the first account is created with |
 | `KIPITSHARE_REGISTRATION_ENABLED` | `false` | Lets anyone sign up; otherwise accounts join by invite |
-| `KIPITSHARE_SECRET_KEY` | | Seals authenticator app keys; without it, only passkeys serve as a second factor (admins need one) |
+| `KIPITSHARE_SECRET_KEY` | | Seals authenticator app keys; without it, only passkeys serve as a second factor (admins need one, unless `KIPITSHARE_ADMIN_MFA=false`) |
+| `KIPITSHARE_ADMIN_MFA` | `true` | `false` lets admins without a second factor use the admin pages; one who has a second factor still passes it. Logged at start. Weaker: the password of an admin without one is then all an attacker needs |
+| `KIPITSHARE_AUDIT_RETENTION_DAYS` | `365` | How many days the audit log (*Members and invites* › *Audit log*) is kept; older events are deleted for good, once a day, but each account's last sign-in. `0` keeps it for ever |
 | `KIPITSHARE_COOKIE_SECURE` | `true` with an https app URL | Secure session cookies and HSTS |
 | `KIPITSHARE_REAL_IP_HEADER` | | The header a proxy puts the client's address in (e.g. `CF-Connecting-IP`) |
 | `KIPITSHARE_TRUSTED_PROXIES` | | The proxies (CIDRs or addresses, comma-separated) whose header is believed |
@@ -168,6 +170,10 @@ Only kipitid's admins and the people in `kipitshare:user` (in kipitid, *People* 
 anyone else stops at kipitid's no-access page. `mfa` makes each of them pass kipitid's second factor first. The
 redirect URI and the poke reach the admin listener in split mode. Then set `KIPITSHARE_OIDC_ISSUER`,
 `_CLIENT_ID` and `_CLIENT_SECRET` here, and `KIPITSHARE_LOCAL_LOGIN=false` to make kipitid the only way in.
+
+Whether an admin needs a second factor is set at both: kipitid's `KIPITID_ADMIN_MFA` says whether its admin without one
+is an admin for the apps at all, kipitshare's `KIPITSHARE_ADMIN_MFA` whether its own admin pages take one. The stricter
+of the two holds.
 
 Once kipitid's sync wrote its database, kipitshare starts connected to kipitid only, until it leaves it.
 

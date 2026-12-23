@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kipit-labs/kipitid/accounts/passkeys/passkeystest"
 	kipitid "github.com/kipit-labs/kipitid/client"
-	"github.com/kipit-labs/kipitid/client/clienttest"
 
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/passkeys/passkeystest"
+	"github.com/kipit-labs/kipitid/client/clienttest"
 )
 
 // subjects are the provider's subjects account id is linked to.

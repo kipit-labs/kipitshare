@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
 )
 
 type Config struct {
@@ -49,6 +51,10 @@ type Config struct {
 	// SecretKey (KIPITSHARE_SECRET_KEY) seals the authenticator apps' keys in the database; without it, no one can turn
 	// an authenticator app on (passkeys still serve as a second factor).
 	SecretKey string
+	// AdminMFAOptional (KIPITSHARE_ADMIN_MFA=false) lets admins without a second factor act as admins.
+	AdminMFAOptional bool
+	// AuditRetention is how long the audit log is kept (KIPITSHARE_AUDIT_RETENTION_DAYS); accounts.KeepAudit for ever.
+	AuditRetention time.Duration
 	// ScanInterval is how often the library is scanned for dropped files.
 	ScanInterval time.Duration
 	// ChunkMax is the most bytes a resumable upload's PATCH carries: under a proxy's cap on request bodies.
@@ -94,6 +100,8 @@ func Load() (Config, error) {
 		LocalLoginOff:    env("KIPITSHARE_LOCAL_LOGIN", "true") == "false",
 		SecretKey:        env("KIPITSHARE_SECRET_KEY", ""),
 
+		AdminMFAOptional: env("KIPITSHARE_ADMIN_MFA", "true") == "false",
+
 		TLSDomains:   list(env("KIPITSHARE_TLS_DOMAINS", "")),
 		ACMEEmail:    env("KIPITSHARE_ACME_EMAIL", ""),
 		ACMEHTTPAddr: env("KIPITSHARE_ACME_HTTP_ADDR", ""),
@@ -104,6 +112,14 @@ func Load() (Config, error) {
 	}
 	if c.ChunkMax, err = strconv.ParseInt(env("KIPITSHARE_CHUNK_MAX", strconv.Itoa(50<<20)), 10, 64); err != nil || c.ChunkMax < 1<<20 {
 		return c, errors.New("KIPITSHARE_CHUNK_MAX must be a number of bytes, at least 1048576")
+	}
+	// At most a century: past 292 years a time.Duration overflows, into one that could delete the whole log.
+	days, err := strconv.Atoi(env("KIPITSHARE_AUDIT_RETENTION_DAYS", "365"))
+	if err != nil || days < 0 || days > 36500 {
+		return c, errors.New("KIPITSHARE_AUDIT_RETENTION_DAYS must be a number of days, at most 36500, or 0 to keep the audit log for ever")
+	}
+	if c.AuditRetention = time.Duration(days) * 24 * time.Hour; days == 0 {
+		c.AuditRetention = accounts.KeepAudit
 	}
 	if c.SMTPPort, err = strconv.Atoi(env("KIPITSHARE_SMTP_PORT", "587")); err != nil {
 		return c, errors.New("KIPITSHARE_SMTP_PORT must be a number")

@@ -1,4 +1,4 @@
-package security
+package argon2
 
 import (
 	"crypto/rand"
@@ -10,9 +10,9 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2 hashes share passwords with argon2id, OWASP's lowest-memory profile: 7 MiB, 5 passes, 1 lane. The hashes
+// Hasher hashes share passwords with argon2id, OWASP's lowest-memory profile: 7 MiB, 5 passes, 1 lane. The hashes
 // are PHC strings, so a hash made with other parameters still verifies.
-type Argon2 struct{}
+type Hasher struct{}
 
 const (
 	argonMemory  = 7 * 1024 // KiB
@@ -23,7 +23,7 @@ const (
 
 var b64 = base64.RawStdEncoding
 
-func (Argon2) Hash(password string) (string, error) {
+func (Hasher) Hash(password string) (string, error) {
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt) // crypto/rand never fails
 	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
@@ -31,7 +31,7 @@ func (Argon2) Hash(password string) (string, error) {
 		b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
-func (Argon2) Verify(hash, password string) bool {
+func (Hasher) Verify(hash, password string) bool {
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" || parts[2] != fmt.Sprintf("v=%d", argon2.Version) {
 		return false

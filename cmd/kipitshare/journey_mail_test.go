@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kipit-labs/kipitid/accounts/smtp/smtptest"
+
 	"github.com/kipit-labs/kipitshare/internal/config"
-	"github.com/kipit-labs/kipitshare/internal/infrastructure/smtp/smtptest"
 )
 
 // text is the decoded body of a message the SMTP server received.
@@ -61,15 +62,15 @@ func TestJourneyMail(t *testing.T) {
 	bo := app.client(t)
 	want(t, "accept", bo.do("POST", "/api/invites/accept", map[string]string{"token": token, "name": "Bo", "password": password}, nil), http.StatusCreated)
 
-	// A sign-up waits for its email to be verified.
+	// A sign-up waits for its email to be verified, in the language of the page.
 	zoe := app.client(t)
-	want(t, "sign up", zoe.do("POST", "/api/auth/register", map[string]string{"email": "zoe@kipitshare.test", "name": "Zoé", "password": password}, nil),
-		http.StatusAccepted)
+	want(t, "sign up", zoe.do("POST", "/api/auth/register", map[string]string{"email": "zoe@kipitshare.test", "name": "Zoé", "password": password, "language": "fr"},
+		nil), http.StatusAccepted)
 	app.wait()
-	_, _, body = text(t, <-srv.Messages)
+	_, subject, body = text(t, <-srv.Messages)
 	verify := linkIn(t, body)
-	if !strings.HasPrefix(verify, "http://kipitshare.test/verify-email#token=") {
-		t.Fatalf("sign-up email: %q", body)
+	if !strings.HasPrefix(verify, "http://kipitshare.test/verify-email#token=") || subject != "Confirmez votre e-mail pour kipitshare" {
+		t.Fatalf("sign-up email: %q %q", subject, body)
 	}
 	_, token, _ = strings.Cut(verify, "token=")
 	want(t, "not yet", zoe.do("POST", "/api/auth/login", map[string]string{"email": "zoe@kipitshare.test", "password": password}, nil), http.StatusUnauthorized)

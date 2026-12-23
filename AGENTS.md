@@ -14,8 +14,8 @@ https://claude.ai/artifact/BAR8QcQG1hu3uB5qLDVE7p (the owner's design canvas).
   cases share) has no framework imports; `internal/usecase/<area>` holds the logic, one `Service` per area; the
   accounts (sign-in, sessions, passkeys, second factors, invites, members, audit) come from
   `github.com/kipit-labs/kipitid/accounts`, mounted with `accountshttp`; `internal/infrastructure` the adapters
-  (SQLite, the volume, argon2id and bcrypt, passkeys, SMTP, kipitid's people sync); `internal/delivery/http` the
-  handlers. Wiring only in `cmd/kipitshare/main.go` (`wire()`). Handlers never touch SQL. depguard in
+  (SQLite, the volume, argon2id for share passwords, kipitid's people sync; the accounts' passkeys, SMTP and crypto are
+  the module's own packages); `internal/delivery/http` the handlers. Wiring only in `cmd/kipitshare/main.go` (`wire()`). Handlers never touch SQL. depguard in
   `.golangci.yml` enforces it: never `//nolint` it, fix the dependency.
 - Interfaces only where the code meets the outside (database, volume, hashing, mail, clock), declared as ports in
   `domain`. A use case that needs another takes its `*Service`: no interface for code with one implementation inside
@@ -51,7 +51,7 @@ https://claude.ai/artifact/BAR8QcQG1hu3uB5qLDVE7p (the owner's design canvas).
 - The admin app is designed for phones and desktops alike (phone 390×844, desktop from 1024 px: the layouts of
   `docs/design.md` Screens); the download page is phone first. Theme via kipitidy's `theme.css`; the only overrides
   are the sky `--primary` and `--sidebar-primary` (kipitshare's kipit-labs colour, slot 5) in the CSS entry files.
-- Account pages (sign-in, sign-up, account, sessions, passkeys, second factors, members, invites) come from
+- Account pages (sign-in, sign-up, account, sessions, passkeys, second factors, members, invites, audit log) come from
   `@kipit-labs/accounts`. Don't rebuild one in `web/src`: change the package in the kipitid repo.
 - Sign-up is invite-only unless the hoster sets `KIPITSHARE_REGISTRATION_ENABLED`. The first account always needs the
   setup token.
@@ -63,7 +63,7 @@ The tests are the safety net that lets agents change code: a change is done when
 | Layer | Where | Covers |
 |---|---|---|
 | Unit | `internal/usecase/*/*_test.go`; `internal/domain` | business rules, edge cases |
-| Adapter integration | `internal/infrastructure/sqlite/*_test.go` (real SQLite, `accountstest.Run`), `files` (a temp dir), `security`, `smtp`, `passkeys` | SQL, the volume, hashing, mail |
+| Adapter integration | `internal/infrastructure/sqlite/*_test.go` (real SQLite, `accountstest.Run`), `files` (a temp dir), `argon2` | SQL, the volume, hashing |
 | HTTP contract | `internal/delivery/http/*_test.go` (on the real SQLite store), `cmd/kipitshare/routes_test.go` (`routeAccess`) | status and error codes, cookies, Range, tus, who may call each route, on which listener |
 | API end to end | `cmd/kipitshare/journey*_test.go`: the real `wire()` over HTTP on SQLite | user journeys across every layer |
 | UI end to end | `web/e2e/*.e2e.ts` (Playwright): the real binary on a fresh database, WebKit at iPhone size and desktop Chromium | user journeys in a browser, both layouts, uncaught page errors |

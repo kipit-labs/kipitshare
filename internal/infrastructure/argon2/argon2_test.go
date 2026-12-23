@@ -1,12 +1,12 @@
-package security
+package argon2
 
 import (
 	"strings"
 	"testing"
 )
 
-func TestArgon2(t *testing.T) {
-	var h Argon2
+func TestHasher(t *testing.T) {
+	var h Hasher
 	hash, err := h.Hash("maple-river-tunnel-quiet")
 	if err != nil {
 		t.Fatal(err)
