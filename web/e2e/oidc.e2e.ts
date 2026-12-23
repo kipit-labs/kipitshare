@@ -67,6 +67,10 @@ test("kipitid's people read their profile here and change it there", async ({ pa
   await expect(main.getByRole("radio", { name: "Français" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: /^Change (email|password)$/ })).toHaveCount(0);
   await expect(main.locator('a[href="https://id.example.com/account?from=kipitshare"]').first()).toBeVisible();
+  // Leaving takes less than the package says: the files and the shares stay.
+  await expect(main.getByText("your links go on working")).toBeVisible();
+  await main.getByRole("button", { name: "Leave kipitshare" }).click();
+  await expect(page.getByRole("dialog", { name: "Leave kipitshare?" }).getByText("The files stay on kipitshare")).toBeVisible();
 });
 
 // A failed sign-in at the provider lands on the sign-in page with its code, which the page says in words.

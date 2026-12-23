@@ -45,6 +45,10 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+// What goes and what stays with an account, in kipitshare's words: TestJourneyWhatStaysOfSomeone proves them.
+i18n.addResourceBundle("en", accountsNamespace, en.accounts, true, true);
+i18n.addResourceBundle("fr", accountsNamespace, fr.accounts, true, true);
+
 const applyLanguage = (lng: string) => (document.documentElement.lang = lng);
 applyLanguage(i18n.language);
 i18n.on("languageChanged", applyLanguage);

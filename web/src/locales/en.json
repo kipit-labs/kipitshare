@@ -358,5 +358,18 @@
       "register": "Create an account, upload the file and copy the link.",
       "signIn": "Sign in, upload the file and copy the link."
     }
+  },
+  "accounts": {
+    "account": {
+      "deleteDescription": "Your account, your API tokens and your unfinished uploads go for good. The files and folders, your shares and the activity stay, and your links go on working: revoke the ones you don't want to leave behind first.",
+      "deleteConfirmDescription": "This can't be undone. The files stay, and the links you shared go on working. Type your password to confirm.",
+      "deleteConfirmProvider": "This can't be undone. The files stay, and the links you shared go on working. Confirm it's you at one of your providers first.",
+      "leaveDescription": "Your API tokens and your unfinished uploads on {{app}} go for good. The files and folders, your shares and the activity stay, and your links go on working: revoke the ones you don't want to leave behind first. Your {{name}} account stays.",
+      "leaveConfirmHome": "This can't be undone. The files stay on {{app}}, and the links you shared go on working. Your {{name}} account stays: delete it there to leave every app. You may have to sign in again at {{name}} first."
+    },
+    "admin": {
+      "deleteUserDescription": "Their account, their API tokens and their unfinished uploads go for good, and they're signed out. This can't be undone. The files and folders, their shares and the activity stay on {{app}}, and their links go on working: revoke the ones to stop on the Shares page.",
+      "deleteUserDescriptionHome": "Their API tokens and their unfinished uploads on {{app}} go for good, and they're signed out of it. This can't be undone. The files and folders, their shares and the activity stay, and their links go on working: revoke the ones to stop on the Shares page. Their {{home}} account stays, and they can come back: ban them to keep them out. An admin at {{home}} can't be banned and comes back an admin: take that role away there first."
+    }
   }
 }
