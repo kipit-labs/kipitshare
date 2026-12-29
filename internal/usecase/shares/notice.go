@@ -12,6 +12,10 @@ const (
 	// noticeQueue is how many notices wait for the one being sent.
 	// shortcut: past it (a mail server that hangs) a notice is logged and dropped; a table of them if that ever matters.
 	noticeQueue = 100
+	// noticeCap is the most notices of one share in noticeDay: anyone with the link of an unlimited share can download it
+	// again and again. Half the queue, so one share always leaves room for the others'.
+	noticeCap = 50
+	noticeDay = 24 * time.Hour
 	// noticeGrace is how long a shutdown waits for the notices under way.
 	noticeGrace = 30 * time.Second
 )
@@ -65,6 +69,12 @@ func (s *Service) sendNotice(ctx context.Context, id string) error {
 		return nil
 	case err != nil || u.Email == "" || u.BannedAt != nil || u.KipitidBanned:
 		return err
+	}
+	if now := s.clock.Now(); !s.noticed.take(id, now) {
+		if s.capLogged.take(id, now) {
+			s.log.Warn("download notices capped: more of this share are dropped", "share", id, "cap", noticeCap, "per", noticeDay)
+		}
+		return nil
 	}
 	n, ok := notices[u.Language]
 	if !ok {
