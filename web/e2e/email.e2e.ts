@@ -1,20 +1,7 @@
-import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 
-import { MAIL_APP, MAILBOX, SETUP_TOKEN } from "../playwright.config";
-import { ADMIN, expect, home, openSettings, PASSWORD, test } from "./fixtures";
-
-const address = () => `e2e-${crypto.randomUUID()}@e2e.test`;
-
-/** The page of the link in the last email to address, once one has come. */
-async function linkMailedTo(address: string): Promise<string> {
-  // The text is quoted-printable: long lines are cut by "=", and "=" itself is "=3D".
-  const text = (raw: string) => raw.replace(/=\n/g, "").replaceAll("=3D", "=");
-  const link = () => readFile(`${MAILBOX}/${address}`, "utf8").then((m) => /https?:\/\/\S+/.exec(text(m))?.[0] ?? "", () => "");
-  await expect.poll(link, { message: `an email to ${address}` }).not.toBe("");
-  const url = new URL(await link());
-  return MAIL_APP + url.pathname + url.hash;
-}
+import { expect, home, openSettings, PASSWORD, test } from "./fixtures";
+import { address, linkMailedTo, signUp } from "./mailbox";
 
 async function changeTo(page: Page, email: string) {
   await page.getByRole("button", { name: "Change email" }).click();
@@ -27,14 +14,7 @@ async function changeTo(page: Page, email: string) {
 // The new address gets a link; opened signed out, it asks for the sign-in (still the old address), then makes the change.
 test("changes the email once the link sent to the new one is opened", async ({ page }) => {
   const [email, next] = [address(), address()];
-  // Its server's admin, made by whichever project comes first.
-  const setup = await page.request.post(`${MAIL_APP}/api/auth/setup`, {
-    data: { setupToken: SETUP_TOKEN, email: ADMIN, name: "Admin", password: PASSWORD },
-  });
-  expect([201, 400]).toContain(setup.status());
-  await page.context().clearCookies();
-  const signUp = await page.request.post(`${MAIL_APP}/api/auth/register`, { data: { email, name: "Di", password: PASSWORD } });
-  expect(signUp.status()).toBe(202);
+  await signUp(page, email);
   await page.goto(await linkMailedTo(email));
   await page.getByRole("button", { name: "Confirm and sign in" }).click();
   await expect(home(page)).toBeVisible();
