@@ -115,7 +115,7 @@ func (l *leaving) fill(ana, bo, eve *client) {
 	want(t, "bo's big upload", r, http.StatusCreated)
 	l.upload = r.header.Get("Location")
 	want(t, "its first chunk", bo.raw("PATCH", l.upload, strings.NewReader("hello"), uploadAt("0")), http.StatusNoContent)
-	files := ana.library()
+	files := l.app.hashed(ana)
 	for _, s := range []struct {
 		by   *client
 		body map[string]any
@@ -339,7 +339,7 @@ func (l *leaving) withoutKipitid(app *testApp, out string) string {
 		t.Errorf("bo is %+v", u)
 	}
 	want(t, "bo's upload, resumed", bo.raw("PATCH", l.upload, strings.NewReader(" world"), uploadAt("5")), http.StatusNoContent)
-	if _, ok := bo.library()["holiday.mov"]; !ok {
+	if _, ok := app.hashed(bo)["holiday.mov"]; !ok {
 		t.Error("bo's upload isn't in the library")
 	}
 	want(t, "bo's profile, his own now", bo.do("PATCH", "/api/me", map[string]any{"name": "Bobby"}, nil), http.StatusOK)
