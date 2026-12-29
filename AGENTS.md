@@ -15,8 +15,11 @@ https://claude.ai/artifact/BAR8QcQG1hu3uB5qLDVE7p (the owner's design canvas).
   accounts (sign-in, sessions, passkeys, second factors, invites, members, audit) come from
   `github.com/kipit-labs/kipitid/accounts`, mounted with `accountshttp`; `internal/infrastructure` the adapters
   (SQLite, the volume, argon2id for share passwords, kipitid's people sync; the accounts' passkeys, SMTP and crypto are
-  the module's own packages); `internal/delivery/http` the handlers. Wiring only in `cmd/kipitshare/main.go` (`wire()`). Handlers never touch SQL. depguard in
+  the module's own packages); `internal/delivery/http` the handlers, `internal/delivery/mcp` the AI agents' tools. Wiring only in `cmd/kipitshare/main.go` (`wire()`). Handlers never touch SQL. depguard in
   `.golangci.yml` enforces it: never `//nolint` it, fix the dependency.
+- AI agents reach the app through `/mcp` alone: thin tools over the use cases, their rules in
+  `internal/usecase/shares/agents.go`. A tool never gives a password, a share's id (it is the link: use `shares.Ref`) or
+  an IP address, and never deletes a file, even by ending a share. Nothing about accounts or admin.
 - Interfaces only where the code meets the outside (database, volume, hashing, mail, clock), declared as ports in
   `domain`. A use case that needs another takes its `*Service`: no interface for code with one implementation inside
   the app.

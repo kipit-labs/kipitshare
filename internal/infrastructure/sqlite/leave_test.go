@@ -36,6 +36,30 @@ func TestSyncAfterLeaving(t *testing.T) {
 	}
 }
 
+// Leaving disconnects the AI agents of those kipitid signed in, as it signs them out; the app's own accounts keep theirs.
+func TestLeaveDisconnectsAgents(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	ana := linked(t, s, "ana@b.c", "Ana", "sub-ana")
+	own, err := s.CreateUser(ctx, domain.User{Account: accounts.Account{Email: "own@b.c", Name: "Own", PasswordHash: "h"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []domain.User{ana, own} {
+		if err := s.CreateAgent(ctx, accounts.Agent{ID: "agent-" + u.ID, UserID: u.ID, CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Leave(ctx, idp, ana.ID); err != nil {
+		t.Fatal(err)
+	}
+	for u, want := range map[string]int{ana.ID: 0, own.ID: 1} {
+		if list, err := s.ListAgents(ctx, u); err != nil || len(list) != want {
+			t.Errorf("agents %+v, %v; want %d", list, err, want)
+		}
+	}
+}
+
 // Back at kipitid, an account with a password of its own keeps who it was there until it links again: that signs no
 // one in, and isn't kipitid's. Deleting the account deletes it, where a linked one leaves kipitid's person.
 func TestKeptIdentityIsNoLink(t *testing.T) {

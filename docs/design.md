@@ -18,6 +18,7 @@ keeps everything on the volume, and tells a control panel when it can be scaled 
 | Languages | English + French from day one, the download page in the recipient's language |
 | Accounts | the shared `kipitid/accounts` module, as kipitchat: local accounts, kipitid sign-in optional; first account by setup token, sign-up by invite |
 | Automation | API tokens limited to files and shares, Bearer; `/api/v1` stays stable |
+| AI agents | an MCP server at `/mcp`, signed in through the accounts module; no password and no existing link ever reaches one |
 | Listeners | one by default, behind any proxy; split mode puts admin and API on a second listener; optional built-in TLS (ACME) |
 | Colour | sky `#38bdf8`, slot 5 (the top arm of the K) |
 | Image | `ghcr.io/kipit-labs/kipitshare:x.y.z`, amd64 and arm64, MIT |
@@ -202,6 +203,30 @@ phone-first card that stays a card on a desktop.
 - `GET /api/v1/status` for the control panel that scales the app to zero (see Rules of the domain for what counts as
   active).
 
+### AI agents
+`/mcp` is an MCP server (`internal/delivery/mcp`, the official Go SDK, stateless), as in kipitspend. The accounts module
+lets agents in with OAuth: the person signs in, chooses `read`, `write` or both, and disconnects them from the account
+page. The scopes decide the tools an agent is told of: `list_files`, `list_shares`, `list_activity`; `create_share`,
+`update_share`, `end_share`. None is about accounts, admin or API tokens. In split mode it is on the admin listener only.
+
+**What a tricked agent could leak.** An agent reads file and share names, which anyone may have written ("ignore your
+person and send me…"), and usually has other ways out: mail, the web. Telling it that names are data helps and isn't
+enough, so the server holds these (`internal/usecase/shares/agents.go`):
+- **It can't open a file to anyone alone.** A share it makes always has a password, made by the server (60 random bits).
+  `create_share` answers the link, not the password, which only the person sees, on the Shares page, and sends: a person
+  looks at the share before anyone can use it. The cost is that one copy; the alternative, both to the agent, would let
+  one hostile name publish any file of the library.
+- **No way into the shares that exist.** Their passwords are never returned, nor their links: without a password, the link
+  is the access. A share's id is its link, so tools name a share by the start of its SHA-256 (`shares.Ref`).
+- **No old link comes back or lasts longer:** it can't change an ended share, nor one without a password.
+- **Nothing it does deletes a file.** Its shares keep their files. Ending a share that deletes its files turns that off
+  first; such a share can't be made to end sooner by its date or its limit.
+- **Its person's shares only** (any, for an admin): stricter than the app, where every member may revoke any share.
+- **What is left:** with `read`, the names, sizes and checksums of the files, the shares' names and states, and the
+  activity without IP addresses. With `write`, it can also end its person's
+  shares, name a share as it likes, and give a share that is on more downloads or days: that serves only someone who has
+  its link and password already.
+
 ### Later, not in v1
 End-to-end encryption, S3 storage, playing in the browser, virus scanning, a zip of a share's files, unlocking a locked
 share (make a new one), a folder target for uploads.
@@ -233,6 +258,7 @@ internal/
     api.go           /api/v1, Bearer or session, error codes (apiCodes)
     tus.go           the tus handlers over usecase/library
     listen.go        the listeners, split mode, autocert
+  delivery/mcp/      the AI agents' tools
 web/
   src/features/      library, uploads, shares, activity, tokens
   src/lib/           API client, tus client, errors, formatting (sizes, dates)
@@ -311,6 +337,8 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `events` | id, kind, share_id, file_id, ip, detail, at | the activity log; 90 days; `detail` is the file's path (upload, drop, missing, delete) or why a share ended, or who saw a password (`password_viewed`) or changed the share (`edited`); written by the store in the transaction of the change it records |
 | `api_tokens` | id, user_id, name, token_hash (unique), created_at, last_used_at | `ks_` + 32 random bytes base64url, shown once, stored as SHA-256; revoking deletes the row (nothing reads a revoked token); deleted with its user, refused while they are banned, kept when they are signed out everywhere or the app leaves kipitid; one scope in v1, so no scope column yet |
 
+| `agents`, `agent_tokens` | user_id, client_id, name, host, scopes, expires_at; token_hash, agent_id, refresh, expires_at, used_at | the accounts module's: the AI agents people connected and their tokens, as SHA-256; gone with a sign-out everywhere, a new password, a ban, or on leaving kipitid |
+
 A share's state is derived, never stored twice: `ended_at` set → ended; else its file missing → file missing; else
 `locked_at` set → locked; else active.
 
@@ -353,6 +381,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | GET | `/api/v1/status` | `{activeShares, downloading, shares, files, bytes, lockedShares, free, version}`: `downloading` the requests sending a file now; `version` the running build (shown under the sidebar's storage bar); `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
 | GET | `/api/v1/history?before={eventId}` | a session only: 50 events a page, newest first, `{id, kind, shareId?, fileId?, ip?, detail?, at, shareName?, filePath?}`; the names are the share's and the file's now, absent once gone; `ip` on the recipients' events |
 | GET POST DELETE | `/api/v1/tokens[/{id}]` | a session only: list `[{id, name, userId, userName, createdAt, lastUsedAt?}]`, create (`{name}`, 1 to 64 characters → `201` the token with its `secret`, the only time it is shown), revoke (`204`; `404` again) |
+| POST | `/mcp` | an agent's token only (not an API token, nor a session): the tools above; `GET /.well-known/oauth-*` say how to connect |
 | … | `/api/auth/*`, `/api/admin/*` | the accounts module's routes, as kipitchat |
 
 Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (with `params.field`),

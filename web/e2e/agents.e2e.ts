@@ -67,6 +67,7 @@ test("an AI agent connects by signing in, for what it was allowed, until disconn
   const names = (await (await tools()).json()).result.tools.map((t: { name: string }) => t.name);
   expect(names).toEqual(["list_activity", "list_files", "list_shares"]);
 
+  await page.goto("/");
   await openSettings(page);
   await page.getByRole("button", { name: "Disconnect Test agent" }).click();
   await expect(page.getByRole("button", { name: "Disconnect Test agent" })).toBeHidden();

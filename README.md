@@ -52,6 +52,7 @@ sends 10 GB. Part of [kipit-labs](https://github.com/kipit-labs).
 - **Homepage**: signed out, `/` presents the app, in English or French, with a link to sign in, and to sign up only when
   registration is open. Signed in, it is the library.
 - **Automation**: API tokens for scripts, a status endpoint for whatever scales the app down, an activity log.
+- **AI agents** find files and make shares over [MCP](#ai-agents), once you let them in; they never see a password.
 
 ## Quick start
 
@@ -152,6 +153,34 @@ now.
 at either opens its link again. `"notifyOnDownload":true`, here or in a new share, emails its creator at each finished
 download; it needs a mail server (`KIPITSHARE_SMTP_*`), and only the creator turns it on. `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
 share is on. `GET /api/v1/files` lists the files, each with its `sha256` once computed. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
+
+## AI agents
+
+kipitshare is an [MCP](https://modelcontextprotocol.io) server at `<APP_URL>/mcp`: an AI agent can look through the
+library and make shares, once you let it in by signing in. No token to copy.
+
+```sh
+claude mcp add --transport http kipitshare https://share.example.com/mcp
+```
+
+Then run `/mcp` in Claude Code and pick kipitshare: your browser opens, you sign in if you aren't, and choose whether it
+may read, make shares, or both. The account page lists the agents connected and disconnects them; one not used for 30
+days, or a new password, disconnects them too. The agent must describe itself by a client ID metadata document, as Claude
+Code does. In split mode the agent must reach the admin listener.
+
+| Tool | Needs | Does |
+|---|---|---|
+| `list_files` | read | The library's files, by folder or name. |
+| `list_shares` | read | The shares: state, downloads, end. |
+| `list_activity` | read | The activity log, without IP addresses. |
+| `create_share` | write | Makes a share of files or a folder, 1 download for 7 days unless told otherwise. Answers its link. |
+| `update_share` | write | Changes the name, the downloads or the end of one of your shares. |
+| `end_share` | write | Ends one of your shares. Its files stay. |
+
+A file's name may be written to trick an agent, so it never gets what opens a file: a share it makes has a password that
+only you see, on the Shares page (*Show link and password*), and the links and passwords of your other shares stay there
+too. It deletes nothing. What it could still repeat is what it reads: the names, sizes and checksums of your files, and
+the names of your shares ([docs/design.md](docs/design.md#ai-agents)).
 
 ## Split mode
 
