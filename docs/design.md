@@ -445,6 +445,10 @@ Measured 2026-12-06 (Linux, Go 1.26, the test process: the app and the test's ow
 | 10 GiB streaming upload | 40 MiB RSS, 8 MiB heap | 25.8–26.0 MiB RSS, 3.1 MiB heap (5.5–5.6 s) |
 | Start-up, `wire()` to the first answer, 1 000 files | 2 s | 14 ms |
 
+Since then, on another machine (2026-12-29) where the app before both was 25.9–26.1 MiB at rest, already over: checksums
+added about 0.3 MiB, and the MCP SDK about 1.5 to 2 MiB more, agents connected or not (its code and types; the tools'
+schemas wait for the first agent). Transfers stay well within their budgets.
+
 At rest is the tightest: the test binary carries `testing` and `httptest` on top of the app. The budgets:
 
 - **At rest:** at most 25 MiB RSS after start-up on a library of 1 000 files.
