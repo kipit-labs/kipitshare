@@ -77,6 +77,7 @@ type Info struct {
 	ExpiresAt     time.Time `json:"expiresAt"`
 	Password      bool      `json:"password"`
 	Unlocked      bool      `json:"unlocked"`
+	SHA256        string    `json:"sha256,omitempty"` // the file's, once unlocked and computed, for a share of one
 }
 
 func (s *Service) Info(ctx context.Context, id, token string) (Info, error) {
@@ -86,9 +87,13 @@ func (s *Service) Info(ctx context.Context, id, token string) (Info, error) {
 	}
 	info := Info{Name: sh.Name(), Size: sh.Size(), Count: len(sh.Files), DownloadsLeft: sh.DownloadsLeft(), ExpiresAt: sh.ExpiresAt,
 		Password: sh.PasswordHash != "", Unlocked: ds != nil}
-	if ds != nil && len(sh.Files) > 1 {
+	switch {
+	case ds == nil:
+	case len(sh.Files) == 1:
+		info.SHA256 = s.lib.Checksum(sh.Files[0])
+	default:
 		for i, name := range Entries(sh.Files) {
-			info.Files = append(info.Files, Entry{Name: name, Size: sh.Files[i].Size})
+			info.Files = append(info.Files, Entry{Name: name, Size: sh.Files[i].Size, SHA256: s.lib.Checksum(sh.Files[i])})
 		}
 	}
 	return info, nil
@@ -96,8 +101,9 @@ func (s *Service) Info(ctx context.Context, id, token string) (Info, error) {
 
 // Entry is one file of a share as its recipient sees it: its path below the folder the share's files are in.
 type Entry struct {
-	Name string `json:"name"`
-	Size int64  `json:"size"`
+	Name   string `json:"name"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256,omitempty"` // "" until computed
 }
 
 // Unlock opens a download session on share id for ip with password, and returns its token; token's own session when
