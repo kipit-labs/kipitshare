@@ -1,4 +1,4 @@
-import { CircleCheck, Download, Eye, EyeOff, File, Files, Link2Off } from "lucide-react";
+import { Check, CircleCheck, Copy, Download, Eye, EyeOff, File, Files, Link2Off } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 // The kit's button styles and input, not its Button: that one brings tooltips, too heavy for the page's budget.
 import { buttonVariants } from "@kipit-labs/kipitidy/button";
@@ -9,12 +9,13 @@ import { browserLang, langs, size, words, type Lang } from "./i18n";
 const names: Record<Lang, string> = { en: "English", fr: "Français" };
 
 /** What the server says the page shows: GET /d/{id}/info. size is all the files', files (once unlocked) each of a share
- * of several. */
+ * of several. A sha256 is there once unlocked and computed. */
 type Info = {
   name: string;
   size: number;
   count: number;
-  files?: { name: string; size: number }[];
+  files?: { name: string; size: number; sha256?: string }[];
+  sha256?: string;
   downloadsLeft: number | null;
   expiresAt: string;
   password: boolean;
@@ -40,6 +41,18 @@ export function DownloadPage() {
   useEffect(() => {
     void load();
   }, []);
+  // As load, but one that fails leaves the page as it is.
+  const refresh = () =>
+    fetch(`${base}/info`)
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((now) => now && setInfo(now), () => {});
+  // The server computes a big file's checksum in the background: asked again until it is there.
+  const pending = !!info?.unlocked && sums(info).some((f) => !f.sha256);
+  useEffect(() => {
+    if (!pending) return;
+    const again = setInterval(refresh, 5000);
+    return () => clearInterval(again);
+  }, [pending]);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = info ? `${info.name} · kipitshare` : info === null ? `${w.gone} · kipitshare` : "kipitshare";
@@ -61,7 +74,7 @@ export function DownloadPage() {
             <p className="text-muted-foreground">{w.goneDescription}</p>
           </>
         ) : (
-          info && <Card info={info} lang={lang} onGone={() => setInfo(null)} onUnlocked={load} />
+          info && <Card info={info} lang={lang} onGone={() => setInfo(null)} onUnlocked={info.count > 1 ? load : refresh} />
         )}
       </main>
       <nav aria-label={w.language} className="flex justify-center gap-4 text-sm">
@@ -81,6 +94,9 @@ export function DownloadPage() {
     </div>
   );
 }
+
+/** The files of a share, each with its checksum. */
+const sums = (info: Info) => info.files ?? [{ name: info.name, sha256: info.sha256 }];
 
 function Card({ info, lang, onGone, onUnlocked }: { info: Info; lang: Lang; onGone: () => void; onUnlocked: () => Promise<void> }) {
   const w = words[lang];
@@ -115,6 +131,7 @@ function Card({ info, lang, onGone, onUnlocked }: { info: Info; lang: Lang; onGo
       if (!r.ok) return setProblem(({ 401: "wrong", 429: "tooMany", 503: "busy" } as const)[r.status as 401] ?? "failed");
       if (many) return void (await onUnlocked()); // the list of files, to take all or one
       setUnlocked(true);
+      await onUnlocked(); // before the download: a page going to a file drops its requests
       location.assign(`${base}/file`); // an attachment: the page stays
     } catch {
       setProblem("failed");
@@ -177,6 +194,7 @@ function Card({ info, lang, onGone, onUnlocked }: { info: Info; lang: Lang; onGo
               ))}
             </ul>
           )}
+          {info.unlocked && <Checksums info={info} lang={lang} />}
         </div>
       ) : (
         <form onSubmit={unlock} className="space-y-3">
@@ -219,5 +237,67 @@ function Card({ info, lang, onGone, onUnlocked }: { info: Info; lang: Lang; onGo
         </form>
       )}
     </section>
+  );
+}
+
+// Each ends where the file goes, dropped onto the window: a file's name typed into a shell could run something.
+const commands = [
+  ["Windows (PowerShell)", "Get-FileHash -LiteralPath"],
+  ["macOS (Terminal)", "shasum -a 256"],
+  ["Linux", "sha256sum"],
+] as const;
+
+/** How to tell that the file arrived whole: each file's SHA-256, and the command that gives the one received. */
+function Checksums({ info, lang }: { info: Info; lang: Lang }) {
+  const w = words[lang];
+  const files = sums(info);
+  const many = files.length > 1;
+  return (
+    <details className="rounded-lg border px-3 py-2.5 text-sm">
+      <summary className="cursor-pointer font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">{w.check}</summary>
+      <div className="mt-3 space-y-3">
+        <ul aria-label={w.checksums} className="space-y-3">
+          {files.map((f) => (
+            <li key={f.name}>
+              <p className="break-all text-muted-foreground">{many ? f.name : "SHA-256"}</p>
+              {f.sha256 ? <Sum value={f.sha256} label={many ? `${w.copy} (${f.name})` : w.copy} copied={w.copied} /> : <p>{w.notReady}</p>}
+            </li>
+          ))}
+        </ul>
+        <p>{w.howTo}</p>
+        <dl className="space-y-1.5">
+          {commands.map(([system, command]) => (
+            <div key={system}>
+              <dt className="text-muted-foreground">{system}</dt>
+              <dd className="font-mono select-all">{command}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>{many ? `${w.same} ${w.checkMany}` : w.same}</p>
+      </div>
+    </details>
+  );
+}
+
+function Sum({ value, label, copied }: { value: string; label: string; copied: string }) {
+  const [done, setDone] = useState(false);
+  const copy = () =>
+    navigator.clipboard.writeText(value).then(
+      () => {
+        setDone(true);
+        setTimeout(() => setDone(false), 1500);
+      },
+      () => {}, // refused: the text is there to select
+    );
+  return (
+    <div className="flex items-center gap-1">
+      <code className="min-w-0 flex-1 font-mono break-all select-all">{value}</code>
+      {/* a page over plain http has no clipboard */}
+      {navigator.clipboard && (
+        <button type="button" aria-label={done ? copied : label} onClick={copy} className={buttonVariants({ variant: "ghost", size: "icon" })}>
+          {done ? <Check /> : <Copy />}
+        </button>
+      )}
+    </div>
   );
 }
