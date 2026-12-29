@@ -40,6 +40,8 @@ type Edit struct {
 	ExpiresAt       *time.Time `json:"expiresAt"`
 	ExpiresIn       *int64     `json:"expiresIn"` // seconds from now; one of ExpiresAt and ExpiresIn
 	DeleteFileOnEnd *bool      `json:"deleteFileOnEnd"`
+	// NotifyOnDownload is turned on by the creator only: an admin has no say in what someone else is emailed.
+	NotifyOnDownload *bool `json:"notifyOnDownload"`
 }
 
 // Edit changes share id for editor, its creator or an admin. A new password unlocks a locked share. A limit at or
@@ -60,6 +62,8 @@ func (s *Service) Edit(ctx context.Context, id, editor string, e Edit) (domain.S
 		return was, ErrNotYourShare
 	case r == domain.EndRevoked, r == domain.EndFileDeleted, deleted(was):
 		return was, ErrShareOver
+	case e.NotifyOnDownload != nil && *e.NotifyOnDownload && !s.mayNotify(u.ID, was.CreatedBy):
+		return was, invalid("notifyOnDownload")
 	}
 	sh, err := s.apply(ctx, was, e, now)
 	if err != nil {
@@ -109,6 +113,9 @@ func (s *Service) apply(ctx context.Context, sh domain.Share, e Edit, now time.T
 	}
 	if e.DeleteFileOnEnd != nil {
 		sh.DeleteFileOnEnd = *e.DeleteFileOnEnd
+	}
+	if e.NotifyOnDownload != nil {
+		sh.NotifyOnDownload = *e.NotifyOnDownload
 	}
 	if e.Password != nil {
 		p := *e.Password

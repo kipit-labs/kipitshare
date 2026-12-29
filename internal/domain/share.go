@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"path"
 	"time"
+
+	"github.com/kipit-labs/kipitid/accounts"
 )
 
 // EndReason is why a share ended.
@@ -43,13 +45,15 @@ type Share struct {
 	Downloads       int
 	ExpiresAt       time.Time
 	DeleteFileOnEnd bool
-	EndedAt         *time.Time
-	EndReason       EndReason
-	FailedAttempts  int
-	LockedAt        *time.Time
-	CreatedAt       time.Time
-	File            File   // the first file it shares, deleted or not
-	Files           []File // every file it shares, in order, the first included
+	// NotifyOnDownload is whether its creator gets an email at each download counted.
+	NotifyOnDownload bool
+	EndedAt          *time.Time
+	EndReason        EndReason
+	FailedAttempts   int
+	LockedAt         *time.Time
+	CreatedAt        time.Time
+	File             File   // the first file it shares, deleted or not
+	Files            []File // every file it shares, in order, the first included
 	// FileDownloads is how often each of Files was downloaded whole, in the same order.
 	FileDownloads []int
 	// Visits counts the download sessions opened; BytesSent what its files sent, Sending how long its sessions were
@@ -177,8 +181,8 @@ type ShareRepository interface {
 	EndShare(ctx context.Context, id string, reason EndReason, at time.Time) error
 	// EndExpired ends every share whose end date is before now.
 	EndExpired(ctx context.Context, now time.Time) error
-	// UpdateShare writes what an edit changes of sh (name, password, limit, end date, "delete file", lock, end) with
-	// events, unless its downloads or whether it ended changed since sh was read: domain.ErrConflict then.
+	// UpdateShare writes what an edit changes of sh (name, password, limit, end date, "delete file", notices, lock,
+	// end) with events, unless its downloads or whether it ended changed since sh was read: domain.ErrConflict then.
 	UpdateShare(ctx context.Context, sh Share, was Share, events ...Event) error
 	// FailPassword counts a wrong password on share id, from ip, and locks it at LockAfter; whether it is locked now.
 	FailPassword(ctx context.Context, id, ip string, at time.Time) (bool, error)
@@ -206,6 +210,9 @@ type ShareRepository interface {
 	// ListEvents is the activity log, newest first: limit events older than the event before ("" for the newest).
 	ListEvents(ctx context.Context, before string, limit int) ([]Event, error)
 }
+
+// Mailer sends a plain-text email.
+type Mailer = accounts.Mailer
 
 // PasswordHasher hashes share passwords.
 type PasswordHasher interface {

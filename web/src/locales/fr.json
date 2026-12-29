@@ -108,6 +108,8 @@
     "days_other": "{{count}} jours",
     "deleteOnEnd": "Supprimer le fichier à la fin du partage",
     "deleteOnEndHint": "Dès qu'aucun autre partage n'en a besoin et que personne ne le télécharge encore.",
+    "notify": "M'envoyer un e-mail à chaque téléchargement terminé",
+    "notifyHint": "Un e-mail par téléchargement terminé, à {{email}}.",
     "create": "Créer le partage",
     "createFailed": "Impossible de créer le partage",
     "created": "Partage créé",

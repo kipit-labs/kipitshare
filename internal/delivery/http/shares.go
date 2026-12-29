@@ -12,24 +12,25 @@ import (
 
 // shareView is a share as the API gives it.
 type shareView struct {
-	ID              string            `json:"id"`
-	URL             string            `json:"url"`
-	Name            string            `json:"name"` // what the recipient sees
-	DisplayName     string            `json:"displayName"`
-	State           domain.ShareState `json:"state"`
-	EndReason       domain.EndReason  `json:"endReason,omitempty"`
-	Downloads       int               `json:"downloads"`
-	MaxDownloads    *int              `json:"maxDownloads"`
-	Password        bool              `json:"password"`
-	ExpiresAt       time.Time         `json:"expiresAt"`
-	EndedAt         *time.Time        `json:"endedAt,omitempty"`
-	DeleteFileOnEnd bool              `json:"deleteFileOnEnd"`
-	FailedAttempts  int               `json:"failedAttempts"`
-	CreatedAt       time.Time         `json:"createdAt"`
-	CreatedBy       string            `json:"createdBy,omitempty"` // the user who made it; "" once deleted
-	File            fileRef           `json:"file"`                // the first of its files
-	Files           []fileRef         `json:"files"`               // every file it shares, in order, with its downloads
-	Recap           recap             `json:"recap"`
+	ID               string            `json:"id"`
+	URL              string            `json:"url"`
+	Name             string            `json:"name"` // what the recipient sees
+	DisplayName      string            `json:"displayName"`
+	State            domain.ShareState `json:"state"`
+	EndReason        domain.EndReason  `json:"endReason,omitempty"`
+	Downloads        int               `json:"downloads"`
+	MaxDownloads     *int              `json:"maxDownloads"`
+	Password         bool              `json:"password"`
+	ExpiresAt        time.Time         `json:"expiresAt"`
+	EndedAt          *time.Time        `json:"endedAt,omitempty"`
+	DeleteFileOnEnd  bool              `json:"deleteFileOnEnd"`
+	NotifyOnDownload bool              `json:"notifyOnDownload"` // its creator gets an email at each finished download
+	FailedAttempts   int               `json:"failedAttempts"`
+	CreatedAt        time.Time         `json:"createdAt"`
+	CreatedBy        string            `json:"createdBy,omitempty"` // the user who made it; "" once deleted
+	File             fileRef           `json:"file"`                // the first of its files
+	Files            []fileRef         `json:"files"`               // every file it shares, in order, with its downloads
+	Recap            recap             `json:"recap"`
 }
 
 // recap is what a share's recipients did with it.
@@ -60,7 +61,8 @@ func refFile(f domain.File) fileRef {
 func viewShare(sh domain.Share, url string, now time.Time, downloading int) shareView {
 	v := shareView{ID: sh.ID, URL: url, Name: sh.Name(), DisplayName: sh.DisplayName, State: sh.State(now),
 		EndReason: sh.Reason(now), Downloads: sh.Downloads, MaxDownloads: sh.MaxDownloads, Password: sh.PasswordHash != "",
-		ExpiresAt: sh.ExpiresAt, EndedAt: sh.EndedAt, DeleteFileOnEnd: sh.DeleteFileOnEnd, FailedAttempts: sh.FailedAttempts,
+		ExpiresAt: sh.ExpiresAt, EndedAt: sh.EndedAt, DeleteFileOnEnd: sh.DeleteFileOnEnd,
+		NotifyOnDownload: sh.NotifyOnDownload, FailedAttempts: sh.FailedAttempts,
 		CreatedAt: sh.CreatedAt, CreatedBy: sh.CreatedBy, File: refFile(sh.File), Files: make([]fileRef, len(sh.Files))}
 	for i, f := range sh.Files {
 		v.Files[i] = refFile(f)

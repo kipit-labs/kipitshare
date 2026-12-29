@@ -231,9 +231,14 @@ func (s *Service) content(sh domain.Share, n int) (*Download, error) {
 
 // Sent records what a response sent of d to ip: bytes in all, of which [start, end) of the file (end == start for
 // none), and frees its slot. It counts the download once the session holds all of the file: whatever order its parts
-// came in, a part sent twice once. Whether it counted the session's download of the share.
+// came in, a part sent twice once. Whether it counted the session's download of the share: the notice then goes out in
+// the background.
 func (s *Service) Sent(ctx context.Context, d *Download, ip string, start, end, bytes int64) (bool, error) {
 	now := s.clock.Now()
-	return s.repo.Sent(ctx, domain.Sent{SessionID: d.Session.ID, ShareID: d.Share.ID, IP: ip, At: now, Position: d.position,
+	counted, err := s.repo.Sent(ctx, domain.Sent{SessionID: d.Session.ID, ShareID: d.Share.ID, IP: ip, At: now, Position: d.position,
 		Size: d.Size, Files: len(d.Share.Files), Start: start, End: end, Bytes: bytes, Sending: d.release(now)})
+	if counted {
+		s.notify(d.Share.ID)
+	}
+	return counted, err
 }

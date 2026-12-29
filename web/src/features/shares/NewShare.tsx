@@ -26,6 +26,7 @@ import { api, type LibraryFile, type Share } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
 import { day, message } from "./message";
+import { NotifyField } from "./NotifyField";
 import { generatePassword, type PasswordKind } from "./password";
 import { defaultName, folders, inFolder } from "./pick";
 
@@ -100,6 +101,7 @@ function ShareForm({
   const [other, setOther] = useState("5");
   const [days, setDays] = useState("7");
   const [del, setDel] = useState<boolean>();
+  const [notify, setNotify] = useState(false);
   const deleteOnEnd = del ?? chosen?.origin === "upload";
   const max = limit === "unlimited" ? undefined : Number(limit === "other" ? other : limit);
 
@@ -112,6 +114,7 @@ function ShareForm({
         maxDownloads: max,
         expiresIn: Number(days) * DAY,
         deleteFileOnEnd: deleteOnEnd,
+        notifyOnDownload: notify,
       }),
     meta: { error: t("shares.createFailed") },
     onSuccess: (share) => {
@@ -282,6 +285,7 @@ function ShareForm({
         checked={deleteOnEnd}
         onCheckedChange={setDel}
       />
+      <NotifyField checked={notify} onCheckedChange={setNotify} />
       </div>
 
       <ResponsiveSheetFooter>

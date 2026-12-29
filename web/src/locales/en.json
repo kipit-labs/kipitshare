@@ -100,6 +100,8 @@
     "days_other": "{{count}} days",
     "deleteOnEnd": "Delete the file when the share ends",
     "deleteOnEndHint": "Once no other share needs it and nobody is still downloading it.",
+    "notify": "Email me when a download finishes",
+    "notifyHint": "One email for each finished download, to {{email}}.",
     "create": "Create share",
     "createFailed": "Couldn't create the share",
     "created": "Share created",
