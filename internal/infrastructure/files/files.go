@@ -71,11 +71,32 @@ func (v *Volume) List() ([]domain.Entry, error) {
 		// lib.Stat follows a symlink only inside the library: one pointing out fails, and isn't listed.
 		// shortcut: an outward symlink is skipped silently; log it once when someone asks why a file doesn't show.
 		if info, serr := v.lib.Stat(p); serr == nil && info.Mode().IsRegular() {
-			out = append(out, domain.Entry{Path: p, Size: info.Size(), MTime: info.ModTime().UTC()})
+			out = append(out, domain.Entry{Path: p, Size: info.Size(), MTime: info.ModTime().UTC(), Version: version(info)})
 		}
 		return nil
 	})
 	return out, err
+}
+
+// version is a file's domain.Entry.Version.
+func version(info fs.FileInfo) string {
+	var inode uint64
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		inode = st.Ino
+	}
+	return fmt.Sprintf("%x-%x-%x", info.Size(), info.ModTime().UnixNano(), inode)
+}
+
+func (v *Volume) Version(p string) (string, error) {
+	p, err := local(p)
+	if err != nil {
+		return "", err
+	}
+	info, err := v.lib.Stat(p)
+	if err != nil {
+		return "", err
+	}
+	return version(info), nil
 }
 
 // local is p as a path inside the library, or ErrNotFound.

@@ -262,12 +262,14 @@ func (c sinkChunk) Write(p []byte) (int, error) {
 func (sinkChunk) Sync() error  { return nil }
 func (sinkChunk) Close() error { return nil }
 
-func (s *sink) List() ([]domain.Entry, error)  { return nil, nil }
-func (s *sink) Remove(string) error            { return nil }
-func (s *sink) Prune(string) error             { return nil }
-func (s *sink) Incoming() ([]string, error)    { return nil, nil }
-func (s *sink) RemoveIncoming(id string) error { delete(s.size, id); return nil }
-func (s *sink) Free() (int64, error)           { return 1 << 50, nil }
+func (s *sink) Open(string) (domain.Content, error) { return nil, domain.ErrNotFound }
+func (s *sink) Version(string) (string, error)      { return "", domain.ErrNotFound }
+func (s *sink) List() ([]domain.Entry, error)       { return nil, nil }
+func (s *sink) Remove(string) error                 { return nil }
+func (s *sink) Prune(string) error                  { return nil }
+func (s *sink) Incoming() ([]string, error)         { return nil, nil }
+func (s *sink) RemoveIncoming(id string) error      { delete(s.size, id); return nil }
+func (s *sink) Free() (int64, error)                { return 1 << 50, nil }
 func (s *sink) CreateIncoming(id string) (domain.Chunk, error) {
 	s.size[id] = 0
 	return sinkChunk{s, id}, nil

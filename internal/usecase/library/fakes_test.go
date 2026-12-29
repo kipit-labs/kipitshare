@@ -82,6 +82,16 @@ func (r *fakeRepo) DeleteFile(_ context.Context, id string, _ time.Time) error {
 	return domain.ErrNotFound
 }
 
+func (r *fakeRepo) SetSHA256(_ context.Context, id, sum, of string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if i := r.find(id); i >= 0 {
+		r.files[i].SHA256, r.files[i].SHA256Of = sum, of
+		return nil
+	}
+	return domain.ErrNotFound
+}
+
 func (r *fakeRepo) AddUpload(_ context.Context, u domain.Upload) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -140,6 +150,8 @@ type fakeVol struct {
 	free     int64
 	full     int
 	pruned   []string
+	opened   []string // the library files opened, in order
+	reading  func()   // called at each read of one
 }
 
 func newVol() *fakeVol {
@@ -149,7 +161,42 @@ func newVol() *fakeVol {
 func (v *fakeVol) put(p string, size int64, mtime time.Time) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.entries[p] = domain.Entry{Path: p, Size: size, MTime: mtime}
+	v.entries[p] = domain.Entry{Path: p, Size: size, MTime: mtime, Version: fmt.Sprint(size, mtime.UnixNano())}
+}
+
+// content is a library file of the fake: its size in zeros.
+type content struct {
+	io.ReadSeeker
+	v *fakeVol
+}
+
+func (c content) Read(b []byte) (int, error) {
+	if c.v.reading != nil {
+		c.v.reading()
+	}
+	return c.ReadSeeker.Read(b)
+}
+func (content) Close() error               { return nil }
+func (content) Stat() (fs.FileInfo, error) { return nil, fs.ErrInvalid }
+
+func (v *fakeVol) Open(p string) (domain.Content, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.opened = append(v.opened, p)
+	e, ok := v.entries[p]
+	if !ok {
+		return nil, domain.ErrNotFound
+	}
+	return content{bytes.NewReader(make([]byte, e.Size)), v}, nil
+}
+
+func (v *fakeVol) Version(p string) (string, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if e, ok := v.entries[p]; ok {
+		return e.Version, nil
+	}
+	return "", fs.ErrNotExist
 }
 
 func (v *fakeVol) List() ([]domain.Entry, error) {

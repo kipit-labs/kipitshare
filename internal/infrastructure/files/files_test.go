@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/kipit-labs/kipitshare/internal/domain"
 )
@@ -274,5 +275,48 @@ func TestOpenStaysInTheLibrary(t *testing.T) {
 	}
 	if info, err := f.Stat(); err != nil || info.Size() != 5 {
 		t.Errorf("stat: %v %v", info, err)
+	}
+}
+
+// A file's version changes when it is written again, at the same size too, or replaced by another keeping its mtime;
+// the one listed is the one asked for. A path out of the library has none.
+func TestVersion(t *testing.T) {
+	v, dir := open(t)
+	p := filepath.Join(dir, "library", "a.mp4")
+	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	put := func(path, body string, at time.Time) string {
+		t.Helper()
+		write(t, path, body)
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Rename(path, p)
+		got, err := v.Version("a.mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	first := put(p, "aa", at)
+	if list, _ := v.List(); len(list) != 1 || list[0].Version != first {
+		t.Errorf("listed %+v, want version %s", list, first)
+	}
+	if err := os.Chmod(p, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := v.Version("a.mp4"); got != first {
+		t.Error("changed with its mode alone")
+	}
+	if put(p, "bb", at.Add(time.Millisecond)) == first {
+		t.Error("the same once rewritten")
+	}
+	if put(p+".new", "cc", at) == first {
+		t.Error("the same once replaced with its mtime kept")
+	}
+	if _, err := v.Version("../kipitshare.db"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("out of the library: %v", err)
+	}
+	if _, err := v.Version("nope"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("no such file: %v", err)
 	}
 }

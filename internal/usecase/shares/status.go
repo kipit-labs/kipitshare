@@ -75,5 +75,8 @@ func (s *Service) Activity(ctx context.Context, before string) ([]domain.Event, 
 	return s.repo.ListEvents(ctx, before, eventsPage)
 }
 
+// Sending is whether a file is being sent now.
+func (s *Service) Sending() bool { return len(s.serving.perShare()) > 0 }
+
 // Serving is how many requests send each share's files now, by share id.
 func (s *Service) Serving() map[string]int { return s.serving.perShare() }

@@ -22,13 +22,16 @@ type fileRow struct {
 	CreatedAt time.Time
 	MissingAt *time.Time
 	DeletedAt *time.Time
-	Shares    int `bun:",scanonly"`
-	Downloads int `bun:",scanonly"`
+	SHA256    string `bun:"sha256"`
+	SHA256Of  string `bun:"sha256_of"`
+	Shares    int    `bun:",scanonly"`
+	Downloads int    `bun:",scanonly"`
 }
 
 func (r fileRow) domain() domain.File {
 	return domain.File{ID: r.ID, Path: r.Path, Size: r.Size, MTime: r.MTime, Origin: domain.Origin(r.Origin), CreatedAt: r.CreatedAt,
-		MissingAt: r.MissingAt, DeletedAt: r.DeletedAt, Shares: r.Shares, Downloads: r.Downloads}
+		MissingAt: r.MissingAt, DeletedAt: r.DeletedAt, Shares: r.Shares, Downloads: r.Downloads,
+		SHA256: r.SHA256, SHA256Of: r.SHA256Of}
 }
 
 type uploadRow struct {
@@ -110,6 +113,11 @@ func (s *Store) DeleteFile(ctx context.Context, id string, at time.Time) error {
 		}
 		return event(ctx, tx, domain.Event{Kind: domain.EventDelete, FileID: id, Detail: path, At: at})
 	})
+}
+
+func (s *Store) SetSHA256(ctx context.Context, id, sum, of string) error {
+	return affected(s.db.NewUpdate().Model((*fileRow)(nil)).Set("sha256 = ?, sha256_of = ?", sum, of).
+		Where("id = ? AND deleted_at IS NULL", id).Exec(ctx))
 }
 
 func (s *Store) AddUpload(ctx context.Context, u domain.Upload) error {

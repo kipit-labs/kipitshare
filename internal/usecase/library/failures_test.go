@@ -36,8 +36,15 @@ func (v brokenVol) List() ([]domain.Entry, error) {
 	}
 	return v.vol.List()
 }
-func (v brokenVol) Remove(p string) error  { return v.vol.Remove(p) }
-func (v brokenVol) Prune(dir string) error { return v.vol.Prune(dir) }
+func (v brokenVol) Open(p string) (domain.Content, error) {
+	if err := v.fail("Open"); err != nil {
+		return nil, err
+	}
+	return v.vol.Open(p)
+}
+func (v brokenVol) Version(p string) (string, error) { return v.vol.Version(p) }
+func (v brokenVol) Remove(p string) error            { return v.vol.Remove(p) }
+func (v brokenVol) Prune(dir string) error           { return v.vol.Prune(dir) }
 func (v brokenVol) Incoming() ([]string, error) {
 	if err := v.fail("Incoming"); err != nil {
 		return nil, err

@@ -298,6 +298,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	go sh.Run(ctx, time.Minute)
+	go lib.RunChecksums(ctx, sh.Sending)
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Library: lib, ChunkMax: cfg.ChunkMax, Shares: sh,
 		Tokens: tokens.NewService(st, clock)}

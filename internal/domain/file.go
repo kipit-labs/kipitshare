@@ -26,6 +26,8 @@ type File struct {
 	DeletedAt *time.Time `json:"-"`                   // deleted from the library: only an ended share still names it
 	Shares    int        `json:"shares"`              // its shares not ended, in ListFiles only
 	Downloads int        `json:"downloads"`           // its whole downloads through any share, in ListFiles only
+	SHA256    string     `json:"sha256,omitempty"`    // in hex; "" until computed
+	SHA256Of  string     `json:"-"`                   // the Version of the file SHA256 is of
 }
 
 // Upload is a resumable (tus) upload under way: its bytes are in the volume's incoming area under its ID. Offset is
@@ -51,6 +53,8 @@ type FileRepository interface {
 	SetMissing(ctx context.Context, id string, at *time.Time) error
 	// DeleteFile marks a file deleted: it leaves the list, its row stays for what pointed at it.
 	DeleteFile(ctx context.Context, id string, at time.Time) error
+	// SetSHA256 keeps a file's checksum, made from the version of.
+	SetSHA256(ctx context.Context, id, sum, of string) error
 
 	AddUpload(ctx context.Context, u Upload) error
 	GetUpload(ctx context.Context, id string) (Upload, error)
@@ -65,6 +69,9 @@ type Entry struct {
 	Path  string
 	Size  int64
 	MTime time.Time
+	// Version changes when the file does: its size, mtime and inode. Not its ctime, which a pod's fsGroup touches on
+	// every file at each start.
+	Version string
 }
 
 // Chunk is an incoming file opened for writing at its end.
@@ -77,6 +84,9 @@ type Chunk interface {
 // Volume is the disk: the library and the incoming area beside it. Every library path is relative and stays inside
 // the library: one that leaves it (.., absolute, a symlink pointing out) is ErrNotFound.
 type Volume interface {
+	Opener
+	// Version is the Entry.Version of the file at path now.
+	Version(path string) (string, error)
 	// List walks the library: its regular files, symlinks to files inside it included, hidden folders skipped.
 	List() ([]Entry, error)
 	Remove(path string) error

@@ -42,6 +42,8 @@ type Service struct {
 	// writing holds the incoming files a request is writing, by id: a sweep leaves them alone. busy holds the uploads a
 	// PATCH is writing: one at a time each.
 	writing, busy sync.Map
+	// unsummed is the last scan's files without a checksum of what they are now, newest first (checksums.go).
+	unsummed chan []domain.File
 }
 
 // cand is a dropped file as a scan last saw it, and since when it has looked so.
@@ -52,10 +54,17 @@ type cand struct {
 }
 
 func NewService(repo domain.FileRepository, vol domain.Volume, clock domain.Clock, log *slog.Logger) *Service {
-	return &Service{repo: repo, vol: vol, clock: clock, log: log, cands: map[string]cand{}}
+	return &Service{repo: repo, vol: vol, clock: clock, log: log, cands: map[string]cand{}, unsummed: make(chan []domain.File, 1)}
 }
 
-func (s *Service) List(ctx context.Context) ([]domain.File, error) { return s.repo.ListFiles(ctx) }
+// List is every file not deleted, missing ones flagged, newest first.
+func (s *Service) List(ctx context.Context) ([]domain.File, error) {
+	files, err := s.repo.ListFiles(ctx)
+	for i, f := range files {
+		files[i].SHA256 = s.Checksum(f)
+	}
+	return files, err
+}
 
 // Get is a file not deleted.
 func (s *Service) Get(ctx context.Context, id string) (domain.File, error) {
@@ -139,13 +148,17 @@ func (s *Service) Scan(ctx context.Context) error {
 	for _, f := range files {
 		known[f.Path] = f
 	}
-	seen := map[string]bool{}
+	seen, versions := map[string]bool{}, map[string]string{}
 	for _, e := range entries {
 		if !listed(e.Path) {
 			continue
 		}
 		seen[e.Path] = true
 		if f, ok := known[e.Path]; ok {
+			// one written to just now may still be: hashed once it has held still, as a drop is listed
+			if age := now.Sub(e.MTime); f.SHA256Of != e.Version && (age < 0 || age >= settle) {
+				versions[f.ID] = e.Version
+			}
 			// shortcut: a listed file rewritten in place keeps its listed size; follow it when someone replaces files so.
 			if f.MissingAt != nil && f.Size == e.Size {
 				if err := s.repo.SetMissing(ctx, f.ID, nil); err != nil {
@@ -168,6 +181,7 @@ func (s *Service) Scan(ctx context.Context) error {
 			return err
 		}
 	}
+	s.toHash(files, versions)
 	for p := range s.cands {
 		if !seen[p] {
 			delete(s.cands, p)

@@ -41,6 +41,12 @@ func TestFiles(t *testing.T) {
 	if f, _ := s.GetFile(ctx, "01A"); f.MissingAt != nil {
 		t.Errorf("back: %+v", f)
 	}
+	if err := s.SetSHA256(ctx, "01B", "abc", "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := s.GetFile(ctx, "01B"); f.SHA256 != "abc" || f.SHA256Of != "v1" {
+		t.Errorf("checksum: %+v", f)
+	}
 	if err := s.DeleteFile(ctx, "01B", gone); err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +59,9 @@ func TestFiles(t *testing.T) {
 	// The path is free again once its file is deleted.
 	if err := s.AddFile(ctx, domain.File{ID: "01D", Path: "b.mp4", MTime: t0, Origin: domain.OriginDrop, CreatedAt: t0}); err != nil {
 		t.Errorf("the path of a deleted file: %v", err)
+	}
+	if err := s.SetSHA256(ctx, "01B", "abc", "v1"); !domain.IsKind(err, domain.ErrNotFound) {
+		t.Errorf("the checksum of a deleted file: %v", err)
 	}
 	if err := s.SetMissing(ctx, "nope", nil); !domain.IsKind(err, domain.ErrNotFound) {
 		t.Errorf("SetMissing(unknown): %v", err)
