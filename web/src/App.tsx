@@ -6,6 +6,7 @@ import {
   AcceptInvite,
   AccountsProvider,
   ConfirmEmail,
+  ConnectAgent,
   ForgotPassword,
   LinkAccount,
   NewRecoveryCodes,
@@ -33,6 +34,7 @@ const onLanguage = (lng: string) => isLanguage(lng) && setLanguage(lng);
 
 /** The accounts package's pages on kipitshare's router and requests; with a provider, it is the home one. */
 export function App() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const auth = useQuery(authQuery).data;
   const home = auth?.oidc
@@ -56,6 +58,7 @@ export function App() {
       paths={paths}
       providers={false}
       usernames={false}
+      agentScopes={{ read: t("agents.read"), write: t("agents.write") }}
       picture={pictureOf}
       onLanguage={onLanguage}
     >
@@ -100,6 +103,7 @@ function Screen() {
     if (pathname === "/register" && registrationOpen) return <Register />;
     return <SignIn />;
   }
+  if (pathname === "/connect-agent") return <ConnectAgent />;
   if (signedOutPaths.includes(pathname)) return <Navigate to="/" replace />;
   return <Outlet />;
 }

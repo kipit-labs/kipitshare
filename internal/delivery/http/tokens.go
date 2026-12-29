@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/kipit-labs/kipitid/accounts"
+
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/usecase/shares"
 	"github.com/kipit-labs/kipitshare/internal/usecase/tokens"
@@ -44,8 +46,13 @@ func (a *API) bearer(mux *http.ServeMux, tok *tokens.Service, next http.Handler)
 			next.ServeHTTP(w, r)
 			return
 		}
+		_, pattern := mux.Handler(r)
+		if pattern == accounts.MCPPath && !strings.HasPrefix(secret, tokens.Prefix) { // an AI agent's: the accounts module's
+			next.ServeHTTP(w, r)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-store")
-		if _, pattern := mux.Handler(r); !tokenRoute(pattern) {
+		if !tokenRoute(pattern) {
 			a.fail(w, errTokenForbidden)
 			return
 		}

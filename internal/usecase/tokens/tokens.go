@@ -12,8 +12,8 @@ import (
 	"github.com/kipit-labs/kipitshare/internal/ids"
 )
 
-// prefix starts every secret, so a leaked one is recognisable (and secret scanners can match it).
-const prefix = "ks_"
+// Prefix starts every secret, so a leaked one is recognisable (and secret scanners can match it).
+const Prefix = "ks_"
 
 var (
 	ErrInvalidToken = domain.Coded(domain.ErrUnauthorized, "invalid_token", "no such API token, or it was revoked")
@@ -41,7 +41,7 @@ func (s *Service) Create(ctx context.Context, userID, name string) (domain.Token
 		return domain.Token{}, "", ErrTokenName
 	}
 	t := domain.Token{ID: ids.New(), Name: name, UserID: userID, CreatedAt: s.clock.Now()}
-	secret := prefix + ids.Secret(32)
+	secret := Prefix + ids.Secret(32)
 	return t, secret, s.repo.AddToken(ctx, t, digest(secret))
 }
 
@@ -53,7 +53,7 @@ func (s *Service) Revoke(ctx context.Context, id string) error { return s.repo.D
 
 // User is who secret acts as, its use recorded; ErrInvalidToken for an unknown or revoked one, or a banned user's.
 func (s *Service) User(ctx context.Context, secret string) (string, error) {
-	if !strings.HasPrefix(secret, prefix) {
+	if !strings.HasPrefix(secret, Prefix) {
 		return "", ErrInvalidToken
 	}
 	u, err := s.repo.TokenUser(ctx, digest(secret), s.clock.Now())

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/uptrace/bun"
 )
 
 func (s *Store) CreateSession(ctx context.Context, sess accounts.Session) error {
@@ -52,8 +53,13 @@ func (s *Store) DeleteSessionByID(ctx context.Context, userID, id string) error 
 }
 
 func (s *Store) DeleteUserSessions(ctx context.Context, userID, keepTokenHash string) error {
-	_, err := s.db.NewDelete().Model((*sessionRow)(nil)).Where("user_id = ? AND token_hash != ?", userID, keepTokenHash).Exec(ctx)
-	return mapErr(err)
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewDelete().Model((*sessionRow)(nil)).Where("user_id = ? AND token_hash != ?", userID, keepTokenHash).Exec(ctx); err != nil {
+			return mapErr(err)
+		}
+		_, err := tx.NewDelete().Model((*agentRow)(nil)).Where("user_id = ?", userID).Exec(ctx)
+		return mapErr(err)
+	})
 }
 
 func (s *Store) DeleteExpiredSessions(ctx context.Context) error {

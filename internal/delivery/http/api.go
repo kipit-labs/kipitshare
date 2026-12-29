@@ -40,6 +40,8 @@ type Services struct {
 	Tokens   *tokens.Service
 	// PasskeysOff is whether Accounts has no passkeys (the app URL isn't at a domain name): their routes aren't served.
 	PasskeysOff bool
+	// MCP serves AI agents their tools, once the accounts module let them in.
+	MCP http.Handler
 	// Poke is kipitid's poke, when connected to it: nil otherwise.
 	Poke http.HandlerFunc
 	// Picture is a person's picture of that version, from kipitid; nil when not connected to it.
