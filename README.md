@@ -89,7 +89,7 @@ Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it
 | `KIPITSHARE_TLS_DOMAINS` | | Built-in TLS for these names (comma-separated) on `KIPITSHARE_ADDR` |
 | `KIPITSHARE_ACME_EMAIL` | | Let's Encrypt contact, optional |
 | `KIPITSHARE_ACME_HTTP_ADDR` | | A plain HTTP listener for HTTP-01 challenges that redirects everything else to https |
-| `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites, password resets and confirming a new email address; no host, no mail: a new address is then taken at once |
+| `KIPITSHARE_SMTP_HOST`, `_PORT` (`587`), `_SECURITY` (`starttls`, `tls` or `none`), `_USERNAME`, `_PASSWORD`, `_FROM` | | Mail for invites, password resets, confirming a new email address and the shares' download notices; no host, no mail: a new address is then taken at once |
 | `KIPITSHARE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Sign in with an OpenID Connect provider ([kipitid](#signing-in-with-kipitid)) |
 | `KIPITSHARE_LOCAL_LOGIN` | `true` | `false`: the provider is the only way in. The sign-in page then goes straight to the provider, except just after signing out or leaving, or when a sign-in there failed. |
 
@@ -139,8 +139,9 @@ the shares not ended, the ended ones downloaded from in the last 15 minutes (a r
 file now, however long ago the download began: at 0, nobody needs the app. `downloading` is the requests sending a file
 now.
 `PATCH /api/v1/shares/{id}` changes a share after the fact (`displayName`, `password`, `maxDownloads`, `expiresIn` or
-`expiresAt`, `deleteFileOnEnd`; a field left out keeps its value): raising the limit or the end of a share that ended
-at either opens its link again. `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
+`expiresAt`, `deleteFileOnEnd`, `notifyOnDownload`; a field left out keeps its value): raising the limit or the end of a share that ended
+at either opens its link again. `"notifyOnDownload":true`, here or in a new share, emails its creator at each finished
+download; it needs a mail server (`KIPITSHARE_SMTP_*`), and only the creator turns it on. `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
 share is on. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
 
 ## Split mode

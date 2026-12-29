@@ -70,14 +70,16 @@ phone-first card that stays a card on a desktop.
   that makes, display name (the file name as placeholder), password (a switch, on by default; a Generate button: 4 words
   from a short list, or 12 characters from an alphabet without look-alikes), max downloads (1, 3, 10, Unlimited,
   or a number), ends in (1 day, 7 days, 30 days; 7 by default), "Delete the file when the share ends" (on for an
-  upload, off for a drop). Created, the dialog shows the link and the password, each with a copy button, and "Copy
+  upload, off for a drop), "Email me when a download finishes" (off; not shown on a server without mail). Created, the
+  dialog shows the link and the password, each with a copy button, and "Copy
   both" (two lines in the owner's language). The share's creator and the admins can open that card again from the
   share's row while it is on; each view goes in the activity log.
 - **Shares** — tabs Active, Ended, All; each share: display name, file, state badge (Active, Ended with why: limit,
   expired, revoked, file deleted; Locked; File missing), downloads `n of m`, ends (relative, the date on hover or
   focus), actions Copy link, Recap (visits, downloads, bytes sent, average speed, time sending, last download,
   downloads under way, and each file's downloads), Edit (its creator or an admin: name, password, downloads, end,
-  "delete file"; not once revoked or its files deleted), Show link and password (a password share on, for its creator
+  "delete file", and to its creator the download emails; not once revoked or its files deleted),
+  Show link and password (a password share on, for its creator
   or an admin) and Revoke. Locked shares are flagged in the sidebar count too.
 - **Activity** — newest first, 50 a page: time, share, what happened (download finished, share ended and why, wrong
   password, share locked, password seen and by whom, file uploaded, dropped, deleted, missing), and the IP for public
@@ -133,6 +135,13 @@ phone-first card that stays a card on a desktop.
 - **display name:** optional, the file's name by default; for several files, the folder's name (the one picked, else
   the one they share, else the first file's name without its extension), written into the share.
 - **delete file when it ends:** default yes for uploads, no for drops (the API's default too).
+- **Download notice:** `notifyOnDownload`, off by default: an email to the share's creator, in their language, each time
+  a session's download is counted (see Counting), so resumes and ranges send one. It names the share and links to the
+  Shares page, never to the share; no password, no IP address (the activity log has it). Only the creator turns it on
+  (an admin may turn it off), and only on a server with mail. Sent after the count, in the background, one at a time,
+  tried once: a mail server may fail after taking an email, and trying again could send it twice. Up to 100 wait; more
+  are dropped, and like one that fails, logged. A shutdown gives them 30 s. Email rather than Web Push: the mail server
+  is already there for the accounts, where push needs a service worker, keys and subscriptions for an app that isn't a PWA.
 - **Several files:** `fileIds` (in the order given) or `folder` (its files now, by path) in place of `fileId`; a
   `fileIds` that repeats a file or names one missing is `invalid_share` (`fileIds`), a folder with no file
   `invalid_share` (`folder`). Deleting any of them ends the share (`file_deleted`), any of them missing makes it
@@ -182,7 +191,7 @@ phone-first card that stays a card on a desktop.
 
 ### Later, not in v1
 End-to-end encryption, S3 storage, playing in the browser, virus scanning, a zip of a share's files, unlocking a locked
-share (make a new one), telling the owner when a download finishes (push or mail), a folder target for uploads,
+share (make a new one), a folder target for uploads,
 checksums shown on the page.
 
 ## Architecture
@@ -198,7 +207,8 @@ internal/
   domain/            entities (File, Upload, Share, DownloadSession, Event, Token), ports, coded errors, share state
   usecase/
     library/         the scan and settle rule, uploads (tus state and streaming), delete, missing files
-    shares/          create, list, revoke, unlock, counting, the wrong-password limit and lock, the sweeper
+    shares/          create, list, revoke, unlock, counting, the download notices, the wrong-password limit
+                     and lock, the sweeper
     tokens/          API tokens
     activity/        the event log
     users/           kipitshare's own profile rules (if any), as kipitchat
@@ -282,7 +292,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 | `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
-| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at, visits, bytes_sent, sending_ms, last_sent_at | `visits` the sessions opened, `bytes_sent` what its files sent, `sending_ms` how long its sessions were sending (a session's parallel requests count once), `last_sent_at` its last bytes: the recap; `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
+| `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, notify_on_download, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at, visits, bytes_sent, sending_ms, last_sent_at | `visits` the sessions opened, `bytes_sent` what its files sent, `sending_ms` how long its sessions were sending (a session's parallel requests count once), `last_sent_at` its last bytes: the recap; `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
 | `share_files` | share_id, file_id, position, downloads | every file of a share, in the recipient's order; `shares.file_id` stays, the first of them; `downloads` its whole downloads through this share |
 | `download_sessions` | id, token_hash (unique), share_id, ip, created_at, expires_at, last_used_at, counted_at | the cookie's token is stored as SHA-256; `counted_at` set once |
 | `download_progress` | session_id, position, ranges, done_at | the bytes a session received of each file of its share (`position` -1 for the archive), merged as `"0-100,200-300"` (ends excluded, at most 512 pieces); `done_at` once whole; gone with its session |
@@ -323,10 +333,10 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | PATCH | `/api/v1/uploads/{id}` | `Content-Type: application/offset+octet-stream`, `Upload-Offset`; a body of at most `KIPITSHARE_CHUNK_MAX` (`413 chunk_too_large`); `409 offset_mismatch`, or `409 upload_busy` while another PATCH on it runs; `204` with the new offset; the last one also answers `Kipitshare-File: {id}` |
 | DELETE | `/api/v1/uploads/{id}` | tus termination: drops the partial file; `204` |
 | GET | `/api/v1/uploads` | your unfinished uploads `[{id, name, length, offset}]`, so the UI can resume after a reload |
-| POST | `/api/v1/shares` | `{fileId \| fileIds \| folder, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
-| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}, files [same as file, with downloads], recap {visits, bytesSent, sendingMs, speed, lastSentAt, downloading}}`: `file` the first of `files`; `files[].downloads` the whole downloads of each file; `recap.speed` is bytes a second while sending (`bytesSent` over `sendingMs`), `downloading` the requests sending its files now; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
+| POST | `/api/v1/shares` | `{fileId \| fileIds \| folder, password?, maxDownloads?, expiresAt \| expiresIn, deleteFileOnEnd?, notifyOnDownload?, displayName?}` → `201` the share, as listed; `url` is `{KIPITSHARE_PUBLIC_URL}/d/{id}` (the app URL by default); `400 invalid_share` with `params.field` |
+| GET | `/api/v1/shares?state=active\|ended\|all` | newest first: `{id, url, name, displayName, state (active\|ended\|missing\|locked), endReason?, downloads, maxDownloads, password, expiresAt, endedAt?, deleteFileOnEnd, notifyOnDownload, failedAttempts, createdAt, createdBy?, file {id, path, size, origin, missingAt?}, files [same as file, with downloads], recap {visits, bytesSent, sendingMs, speed, lastSentAt, downloading}}`: `file` the first of `files`; `files[].downloads` the whole downloads of each file; `recap.speed` is bytes a second while sending (`bytesSent` over `sendingMs`), `downloading` the requests sending its files now; `active` is every share not ended (locked and missing included); a share past its end reads ended (`expired`, `endedAt` its end) before the sweeper writes it |
 | GET | `/api/v1/shares/{id}/password` | `{password}` (`""` for a share without one) to the share's creator or an admin, `Cache-Control: no-store`, logged as `password_viewed`; `403 not_your_share` for another member, `409 password_not_kept` once ended or for a share made before passwords were kept, `404 not_found` |
-| PATCH | `/api/v1/shares/{id}` | `{displayName?, password?, maxDownloads?, expiresAt? \| expiresIn?, deleteFileOnEnd?}`, a field left out kept, `password` `""` for none, `maxDownloads` `null` for unlimited → `200` the share, as listed; to its creator or an admin (`403 not_your_share`); `400 invalid_share` with `params.field`, `409 share_over` for a revoked share or one whose files were deleted, `409 share_changed` when a download was counted meanwhile, `404 not_found` |
+| PATCH | `/api/v1/shares/{id}` | `{displayName?, password?, maxDownloads?, expiresAt? \| expiresIn?, deleteFileOnEnd?, notifyOnDownload?}`, a field left out kept, `password` `""` for none, `maxDownloads` `null` for unlimited → `200` the share, as listed; to its creator or an admin (`403 not_your_share`); `400 invalid_share` with `params.field`, `409 share_over` for a revoked share or one whose files were deleted, `409 share_changed` when a download was counted meanwhile, `404 not_found` |
 | DELETE | `/api/v1/shares/{id}` | revokes; open sessions stop at their next request; `204`, again too |
 | GET | `/api/v1/status` | `{activeShares, downloading, shares, files, bytes, lockedShares, free, version}`: `downloading` the requests sending a file now; `version` the running build (shown under the sidebar's storage bar); `activeShares` as Rules of the domain count it, `shares` the shares active now (the header's count), `files` and `bytes` the library on the volume, `free` what an upload may take; a token or a session |
 | GET | `/api/v1/history?before={eventId}` | a session only: 50 events a page, newest first, `{id, kind, shareId?, fileId?, ip?, detail?, at, shareName?, filePath?}`; the names are the share's and the file's now, absent once gone; `ip` on the recipients' events |

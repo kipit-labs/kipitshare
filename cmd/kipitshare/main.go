@@ -292,7 +292,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 		return wired{}, err
 	}
 	go lib.Run(ctx, cfg.ScanInterval)
-	sh := shares.NewService(st, st, lib, vol, argon2.Hasher{}, clock, log, cfg.PublicURL)
+	sh := shares.NewService(st, st, lib, vol, argon2.Hasher{}, clock, log, cfg.PublicURL, cfg.AppURL, opts.Mailer)
 	if err := sh.Sweep(ctx); err != nil {
 		_ = vol.Close()
 		return wired{}, err
@@ -301,7 +301,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Library: lib, ChunkMax: cfg.ChunkMax, Shares: sh,
 		Tokens: tokens.NewService(st, clock)}
-	app := wired{wait: acc.Wait, close: vol.Close, scan: lib.Scan, sweep: sh.Sweep}
+	app := wired{wait: func() { acc.Wait(); sh.Wait() }, close: vol.Close, scan: lib.Scan, sweep: sh.Sweep}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
 		app.sync = func(ctx context.Context) error {

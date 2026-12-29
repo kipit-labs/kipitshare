@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -30,7 +31,8 @@ const (
 
 var (
 	ErrInvalidShare = domain.Coded(domain.ErrInvalid, "invalid_share", "a share needs one to 10000 files of the library "+
-		"(a file, files or a folder), an end within a year, at least one download, a password of at most 256 bytes and a display name of at most 255")
+		"(a file, files or a folder), an end within a year, at least one download, a password of at most 256 bytes and a display name of at most 255; "+
+		"only its creator turns its download notices on, on a server that sends email")
 	ErrWrongPassword   = domain.Coded(domain.ErrUnauthorized, "wrong_password", "wrong password")
 	ErrRateLimited     = domain.Coded(domain.ErrLimited, "rate_limited", "too many wrong passwords: try again in a minute")
 	ErrBusy            = domain.Coded(domain.ErrUnavailable, "busy", "too many requests at once: try again shortly")
@@ -59,12 +61,23 @@ type Service struct {
 	byIP, byShare *limiter
 	serving       *slots
 	publicURL     string
+
+	// The notices of finished downloads (notice.go): mailer is nil on a server without mail.
+	mailer      domain.Mailer
+	appURL      string
+	mailing     *gate
+	noticing    sync.WaitGroup
+	noticeCtx   context.Context
+	stopNotices context.CancelFunc
 }
 
+// NewService makes the service; publicURL is where the links are, appURL the admin app, mailer nil for no email.
 func NewService(repo domain.ShareRepository, users domain.UserRepository, lib *library.Service, open domain.Opener, hasher domain.PasswordHasher,
-	clock domain.Clock, log *slog.Logger, publicURL string) *Service {
+	clock domain.Clock, log *slog.Logger, publicURL, appURL string, mailer domain.Mailer) *Service {
+	ctx, stop := context.WithCancel(context.Background())
 	return &Service{repo: repo, users: users, lib: lib, open: open, hasher: hasher, clock: clock, log: log, publicURL: publicURL,
-		hashing: newGate(8), byIP: newLimiter(5, time.Minute), byShare: newLimiter(5, time.Minute), serving: newSlots(16, 128)}
+		hashing: newGate(8), byIP: newLimiter(5, time.Minute), byShare: newLimiter(5, time.Minute), serving: newSlots(16, 128),
+		mailer: mailer, appURL: appURL, mailing: newGate(noticeQueue), noticeCtx: ctx, stopNotices: stop}
 }
 
 // URL is share id's link.
@@ -81,6 +94,8 @@ type New struct {
 	ExpiresIn       *int64     `json:"expiresIn"`       // seconds; one of ExpiresAt and ExpiresIn
 	DeleteFileOnEnd *bool      `json:"deleteFileOnEnd"` // nil for the default: an upload's yes, a drop's no
 	DisplayName     string     `json:"displayName"`
+	// NotifyOnDownload emails the creator at each finished download.
+	NotifyOnDownload bool `json:"notifyOnDownload"`
 }
 
 // Create makes a share of a library file by owner.
@@ -96,6 +111,8 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 		return domain.Share{}, invalid("password")
 	case !validName(n.DisplayName):
 		return domain.Share{}, invalid("displayName")
+	case n.NotifyOnDownload && !s.mayNotify(owner, owner):
+		return domain.Share{}, invalid("notifyOnDownload")
 	}
 	files, err := s.files(ctx, n)
 	if err != nil {
@@ -103,7 +120,8 @@ func (s *Service) Create(ctx context.Context, owner string, n New) (domain.Share
 	}
 	f := files[0]
 	sh := domain.Share{ID: ids.Secret(16), FileID: f.ID, CreatedBy: owner, DisplayName: strings.TrimSpace(n.DisplayName), Password: n.Password,
-		MaxDownloads: n.MaxDownloads, ExpiresAt: end, DeleteFileOnEnd: f.Origin == domain.OriginUpload, CreatedAt: now, File: f, Files: files}
+		MaxDownloads: n.MaxDownloads, ExpiresAt: end, DeleteFileOnEnd: f.Origin == domain.OriginUpload,
+		NotifyOnDownload: n.NotifyOnDownload, CreatedAt: now, File: f, Files: files}
 	if sh.DisplayName == "" && len(files) > 1 {
 		sh.DisplayName = defaultName(n.Folder, files)
 	}

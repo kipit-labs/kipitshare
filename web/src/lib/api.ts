@@ -82,6 +82,8 @@ export type Share = {
   expiresAt: string;
   endedAt?: string;
   deleteFileOnEnd: boolean;
+  /** Whether its creator gets an email at each finished download. */
+  notifyOnDownload: boolean;
   failedAttempts: number;
   createdAt: string;
   /** The user who made it; absent once deleted. */
@@ -109,6 +111,7 @@ export type NewShare = {
   maxDownloads?: number;
   expiresIn: number;
   deleteFileOnEnd: boolean;
+  notifyOnDownload?: boolean;
   displayName?: string;
 };
 
@@ -119,6 +122,7 @@ export type ShareEdit = {
   maxDownloads?: number | null;
   expiresIn?: number;
   deleteFileOnEnd?: boolean;
+  notifyOnDownload?: boolean;
 };
 
 /** A resumable upload of the signed-in user's, not whole yet. */

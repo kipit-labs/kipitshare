@@ -16,27 +16,28 @@ var _ domain.ShareRepository = (*Store)(nil)
 type shareRow struct {
 	bun.BaseModel `bun:"table:shares,alias:s"`
 
-	ID              string `bun:"id,pk"`
-	FileID          string
-	CreatedBy       string `bun:",nullzero"`
-	DisplayName     string
-	PasswordHash    string
-	Password        string `bun:",notnull"`
-	MaxDownloads    *int
-	Downloads       int `bun:",notnull"`
-	ExpiresAt       time.Time
-	DeleteFileOnEnd bool `bun:",notnull"`
-	EndedAt         *time.Time
-	EndReason       string `bun:",notnull"`
-	FailedAttempts  int    `bun:",notnull"`
-	LockedAt        *time.Time
-	CreatedAt       time.Time
-	Visits          int   `bun:",notnull"`
-	BytesSent       int64 `bun:",notnull"`
-	SendingMs       int64 `bun:",notnull"`
-	LastSentAt      *time.Time
-	File            *fileRow       `bun:"rel:belongs-to,join:file_id=id"`
-	Items           []shareFileRow `bun:"rel:has-many,join:id=share_id"`
+	ID               string `bun:"id,pk"`
+	FileID           string
+	CreatedBy        string `bun:",nullzero"`
+	DisplayName      string
+	PasswordHash     string
+	Password         string `bun:",notnull"`
+	MaxDownloads     *int
+	Downloads        int `bun:",notnull"`
+	ExpiresAt        time.Time
+	DeleteFileOnEnd  bool `bun:",notnull"`
+	NotifyOnDownload bool `bun:",notnull"`
+	EndedAt          *time.Time
+	EndReason        string `bun:",notnull"`
+	FailedAttempts   int    `bun:",notnull"`
+	LockedAt         *time.Time
+	CreatedAt        time.Time
+	Visits           int   `bun:",notnull"`
+	BytesSent        int64 `bun:",notnull"`
+	SendingMs        int64 `bun:",notnull"`
+	LastSentAt       *time.Time
+	File             *fileRow       `bun:"rel:belongs-to,join:file_id=id"`
+	Items            []shareFileRow `bun:"rel:has-many,join:id=share_id"`
 }
 
 type shareFileRow struct {
@@ -51,7 +52,8 @@ type shareFileRow struct {
 
 func (r shareRow) domain() domain.Share {
 	s := domain.Share{ID: r.ID, FileID: r.FileID, CreatedBy: r.CreatedBy, DisplayName: r.DisplayName, PasswordHash: r.PasswordHash, Password: r.Password,
-		MaxDownloads: r.MaxDownloads, Downloads: r.Downloads, ExpiresAt: r.ExpiresAt, DeleteFileOnEnd: r.DeleteFileOnEnd, EndedAt: r.EndedAt,
+		MaxDownloads: r.MaxDownloads, Downloads: r.Downloads, ExpiresAt: r.ExpiresAt, DeleteFileOnEnd: r.DeleteFileOnEnd,
+		NotifyOnDownload: r.NotifyOnDownload, EndedAt: r.EndedAt,
 		EndReason: domain.EndReason(r.EndReason), FailedAttempts: r.FailedAttempts, LockedAt: r.LockedAt, CreatedAt: r.CreatedAt,
 		Visits: r.Visits, BytesSent: r.BytesSent, Sending: time.Duration(r.SendingMs) * time.Millisecond, LastSentAt: r.LastSentAt}
 	if r.File != nil {
@@ -104,7 +106,8 @@ func (s *Store) AddEvent(ctx context.Context, e domain.Event) error {
 
 func (s *Store) AddShare(ctx context.Context, sh domain.Share) error {
 	row := shareRow{ID: sh.ID, FileID: sh.FileID, CreatedBy: sh.CreatedBy, DisplayName: sh.DisplayName, PasswordHash: sh.PasswordHash, Password: sh.Password,
-		MaxDownloads: sh.MaxDownloads, ExpiresAt: stamp(sh.ExpiresAt), DeleteFileOnEnd: sh.DeleteFileOnEnd, CreatedAt: stamp(sh.CreatedAt)}
+		MaxDownloads: sh.MaxDownloads, ExpiresAt: stamp(sh.ExpiresAt), DeleteFileOnEnd: sh.DeleteFileOnEnd,
+		NotifyOnDownload: sh.NotifyOnDownload, CreatedAt: stamp(sh.CreatedAt)}
 	items := []shareFileRow{{ShareID: sh.ID, FileID: sh.FileID}}
 	if len(sh.Files) > 0 {
 		items = make([]shareFileRow, len(sh.Files))
@@ -303,6 +306,7 @@ func (s *Store) UpdateShare(ctx context.Context, sh, was domain.Share, events ..
 		q := tx.NewUpdate().Model((*shareRow)(nil)).
 			Set("display_name = ?, password_hash = ?, password = ?", sh.DisplayName, sh.PasswordHash, sh.Password).
 			Set("max_downloads = ?, expires_at = ?, delete_file_on_end = ?", sh.MaxDownloads, stamp(sh.ExpiresAt), sh.DeleteFileOnEnd).
+			Set("notify_on_download = ?", sh.NotifyOnDownload).
 			Set("failed_attempts = ?, locked_at = ?", sh.FailedAttempts, tsp(sh.LockedAt)).
 			Set("ended_at = ?, end_reason = ?", tsp(sh.EndedAt), string(sh.EndReason)).
 			Where("id = ? AND downloads = ?", sh.ID, was.Downloads)

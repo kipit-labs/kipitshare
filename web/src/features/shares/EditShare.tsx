@@ -18,15 +18,18 @@ import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
 import { api, type Share, type ShareEdit } from "@/lib/api";
+import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { relative } from "@/lib/when";
 
+import { NotifyField } from "./NotifyField";
 import { generatePassword } from "./password";
 
 const DAY = 86_400;
 const ENDS = ["keep", "1", "7", "30"] as const;
 
-/** The Edit dialog of a share, opened by trigger: its name, password, downloads, end and "delete file". */
+/** The Edit dialog of a share, opened by trigger: its name, password, downloads, end, "delete file" and, to its
+ * creator, the download emails. */
 export function EditShareDialog({ share, now, trigger }: { share: Share; now: Date; trigger: ReactNode }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -57,6 +60,8 @@ function EditForm({ share: s, now, onDone }: { share: Share; now: Date; onDone: 
   const [max, setMax] = useState(String(s.maxDownloads ?? Math.max(s.downloads + 1, 1)));
   const [ends, setEnds] = useState<(typeof ENDS)[number]>(s.state === "ended" && s.endReason === "expired" ? "7" : "keep");
   const [del, setDel] = useState(s.deleteFileOnEnd);
+  const [notify, setNotify] = useState(s.notifyOnDownload);
+  const mine = useMe().id === s.createdBy;
 
   const n = Number(max);
   const valid = (!limited || (Number.isInteger(n) && n >= 1)) && (pw !== "new" || password !== "");
@@ -67,6 +72,7 @@ function EditForm({ share: s, now, onDone }: { share: Share; now: Date; onDone: 
   if ((limited ? n : null) !== s.maxDownloads) edit.maxDownloads = limited ? n : null;
   if (ends !== "keep") edit.expiresIn = Number(ends) * DAY;
   if (del !== s.deleteFileOnEnd) edit.deleteFileOnEnd = del;
+  if (notify !== s.notifyOnDownload) edit.notifyOnDownload = notify;
 
   const save = useMutation({
     mutationFn: () => api.editShare(s.id, edit),
@@ -159,6 +165,7 @@ function EditForm({ share: s, now, onDone }: { share: Share; now: Date; onDone: 
         </fieldset>
 
         <CheckboxField label={t("shares.deleteOnEnd")} description={t("shares.deleteOnEndHint")} checked={del} onCheckedChange={setDel} />
+        {mine && <NotifyField checked={notify} onCheckedChange={setNotify} />}
 
         {save.isError && (
           <p role="alert" className="text-sm text-destructive">
