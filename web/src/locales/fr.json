@@ -2,6 +2,10 @@
   "common": {
     "retry": "Réessayer"
   },
+  "agents": {
+    "read": "Voir vos fichiers, partages et activité, sans les liens ni les mots de passe",
+    "write": "Créer des partages, les modifier et y mettre fin. Le mot de passe d'un partage qu'il crée ne s'affiche qu'ici"
+  },
   "nav": {
     "user": "{{name}}, menu du compte",
     "userAccount": "Compte",

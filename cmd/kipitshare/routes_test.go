@@ -22,6 +22,8 @@ const (
 	public access = iota
 	member        // any signed-in user
 	admin
+	// agent is MCP: for an agent's token alone, a session is no way in.
+	agent
 )
 
 // routeAccess is every API route and who may call it: kipitshare's own, and the accounts module's as accountshttp
@@ -29,8 +31,10 @@ const (
 var routeAccess = func() map[string]access {
 	m := map[string]access{}
 	for _, route := range accountsRoutes() {
-		_, path, _ := strings.Cut(route, " ")
+		_, path := split(route)
 		switch {
+		case route == accounts.MCPPath:
+			m[route] = agent
 		case accountshttp.Public(route):
 			m[route] = public
 		case strings.HasPrefix(path, "/api/admin/"):
@@ -48,7 +52,7 @@ var routeAccess = func() map[string]access {
 // accountsRoutes are the accounts module's routes as kipitshare mounts them connected to a provider: no outside
 // providers, its home provider's link step.
 func accountsRoutes() []string {
-	return accountshttp.Options[domain.User]{ProvidersOff: true, Home: noHome{},
+	return accountshttp.Options[domain.User]{ProvidersOff: true, Home: noHome{}, Agents: http.NotFoundHandler(),
 		UpdateMe: func(context.Context, domain.User, func(any) error) (domain.User, error) { return domain.User{}, nil }}.Routes()
 }
 
@@ -107,6 +111,14 @@ var tokenRoutes = func() map[string]bool {
 	return m
 }()
 
+// split is a route's method and path; MCP's has none, being any.
+func split(route string) (method, path string) {
+	if method, path, ok := strings.Cut(route, " "); ok {
+		return method, path
+	}
+	return http.MethodPost, route
+}
+
 func path(pattern string) string {
 	return strings.NewReplacer("{id}", "01JDZ0000000000000000000ZZ", "{sid}", "01JDZ0000000000000000000ZX", "{group}", "admin",
 		"{user}", "01JDZ0000000000000000000ZY", "{code}", "NOSUCHCODE").Replace(pattern)
@@ -124,7 +136,7 @@ func TestRoutesRefuseWhoMayNotCallThem(t *testing.T) {
 	mem := app.join(t, adm, "member@kipitshare.test", "Member")
 	anon := app.client(t)
 	for route, who := range routeAccess {
-		method, pattern, _ := strings.Cut(route, " ")
+		method, pattern := split(route)
 		if route == "POST /api/auth/logout" {
 			continue // would end the session the other checks use
 		}
@@ -132,15 +144,15 @@ func TestRoutesRefuseWhoMayNotCallThem(t *testing.T) {
 			r := anon.do(method, path(pattern), "{}", nil)
 			// a HEAD answer has no body to carry the code
 			signedOut := r.status == http.StatusUnauthorized && (method == http.MethodHead || r.code() == "signed_out")
-			if signedOut != (who == member || who == admin) {
+			if signedOut != (who != public) {
 				t.Errorf("signed out: %d %s", r.status, r)
 			}
 			r = mem.do(method, path(pattern), "{}", nil)
 			if refused := r.status == http.StatusForbidden && r.code() == "admin_only"; refused != (who == admin) {
 				t.Errorf("member: %d %s", r.status, r)
 			}
-			if who != public && r.status == http.StatusUnauthorized {
-				t.Errorf("member signed out: %s", r)
+			if signedOut := r.status == http.StatusUnauthorized; who != public && signedOut != (who == agent) {
+				t.Errorf("member signed out: %d %s", r.status, r)
 			}
 		})
 	}
@@ -193,7 +205,7 @@ func TestSplitModePublicListener(t *testing.T) {
 		routes = append(routes, route)
 	}
 	for _, route := range routes {
-		method, pattern, _ := strings.Cut(route, " ")
+		method, pattern := split(route)
 		r := pub.do(method, path(pattern), "{}", nil)
 		if r.status != http.StatusNotFound || (method != http.MethodHead && !bytes.Equal(r.body, unknown.body)) {
 			t.Errorf("%s on the public listener: %d %s", route, r.status, r)
@@ -230,7 +242,7 @@ func TestTokenScope(t *testing.T) {
 	adm := app.setUp(t)
 	bot := app.bot(t, newToken(t, adm, "scope").Secret)
 	for route := range routeAccess {
-		method, pattern, _ := strings.Cut(route, " ")
+		method, pattern := split(route)
 		t.Run(route, func(t *testing.T) {
 			r := bot.do(method, path(pattern), "{}", nil)
 			switch refused := r.status == http.StatusForbidden && (method == http.MethodHead || r.code() == "token_forbidden"); {

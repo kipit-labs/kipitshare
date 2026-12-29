@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitid/accounts"
+	"github.com/kipit-labs/kipitid/accounts/accountshttp"
 	"github.com/kipit-labs/kipitid/accounts/passkeys"
 	"github.com/kipit-labs/kipitid/accounts/security"
 	"github.com/kipit-labs/kipitid/accounts/smtp"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/kipit-labs/kipitshare/internal/config"
 	httpdelivery "github.com/kipit-labs/kipitshare/internal/delivery/http"
+	"github.com/kipit-labs/kipitshare/internal/delivery/mcp"
 	"github.com/kipit-labs/kipitshare/internal/domain"
 	"github.com/kipit-labs/kipitshare/internal/ids"
 	"github.com/kipit-labs/kipitshare/internal/infrastructure/argon2"
@@ -243,6 +245,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	opts := accountOptions(cfg, log)
 	opts.SetupToken, opts.SetupTokenName, opts.Registration = cfg.SetupToken, "KIPITSHARE_SETUP_TOKEN", cfg.RegistrationEnabled
 	opts.LocalOff, opts.KeyName = cfg.LocalLoginOff, "KIPITSHARE_SECRET_KEY"
+	opts.Agents, opts.AgentScopes, opts.AgentDocument = st, mcp.Scopes, accountshttp.AgentDocument(cfg.AppURL)
 	if v, err := passkeys.New(cfg.AppURL, "kipitshare"); err != nil {
 		log.Info("passkeys off", "err", err)
 	} else {
@@ -301,7 +304,7 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	go lib.RunChecksums(ctx, sh.Sending)
 	services := httpdelivery.Services{Accounts: acc, Users: users.NewService(st, puller != nil), PasskeysOff: opts.Passkeys == nil,
 		Library: lib, ChunkMax: cfg.ChunkMax, Shares: sh,
-		Tokens: tokens.NewService(st, clock)}
+		Tokens: tokens.NewService(st, clock), MCP: mcp.Handler(mcp.Services{Library: lib, Shares: sh}, cfg.AppURL, cfg.Version, log)}
 	app := wired{wait: func() { acc.Wait(); sh.Wait() }, close: vol.Close, scan: lib.Scan, sweep: sh.Sweep}
 	if puller != nil {
 		// A sync, then the links kipitid didn't take yet: they need kipitid's people here first.
@@ -331,6 +334,9 @@ func wire(ctx context.Context, cfg config.Config, st *sqlite.Store, log *slog.Lo
 	admin.HandleFunc("GET /healthz", healthz)
 	api := httpdelivery.New(services, cfg, log)
 	admin.Handle("/api/", api)
+	for _, p := range accountshttp.AgentPaths {
+		admin.Handle(p, api)
+	}
 	admin.Handle("/", web.Handler(cfg.AppURL, api.Visitor))
 	both := http.NewServeMux()
 	both.Handle("/d/", public)

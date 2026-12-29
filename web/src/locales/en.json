@@ -2,6 +2,10 @@
   "common": {
     "retry": "Retry"
   },
+  "agents": {
+    "read": "See your files, shares and activity, without the links or passwords",
+    "write": "Make shares, change them and end them. The password of a share it makes shows only here"
+  },
   "nav": {
     "user": "{{name}}, account menu",
     "userAccount": "Account",

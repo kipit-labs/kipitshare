@@ -17,4 +17,5 @@ func fixture(t *testing.T) accountstest.Fixture[domain.User] {
 // The store passes the accounts module's contract, as every app's store does.
 func TestAccountsContract(t *testing.T) {
 	accountstest.Run(t, fixture)
+	accountstest.RunAgents(t, fixture)
 }

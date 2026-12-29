@@ -23,7 +23,8 @@ func (s *Store) Left(ctx context.Context) (bool, error) {
 }
 
 // Leave takes the app off kipitid, as accounts.Kipitid says. API tokens stay, as when their user is signed out
-// everywhere: TokenUser refuses those of someone banned.
+// everywhere: TokenUser refuses those of someone banned. The AI agents of those kipitid signed in are disconnected, as
+// then too (DeleteUserSessions).
 func (s *Store) Leave(ctx context.Context, issuer, adminID string) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		// Written first: the transaction holds the database's write lock from here, so a server still running can't write
@@ -51,6 +52,7 @@ func (s *Store) Leave(ctx context.Context, issuer, adminID string) error {
 				AND subject IN (SELECT subject FROM identities WHERE issuer = ?))`, issuer, left),
 			tx.NewRaw("DELETE FROM settings WHERE key = ?", cursorSetting),
 			tx.NewRaw("DELETE FROM sessions WHERE user_id IN "+theirs, issuer),
+			tx.NewRaw("DELETE FROM agents WHERE user_id IN "+theirs, issuer),
 			tx.NewRaw("DELETE FROM password_resets WHERE user_id IN "+theirs, issuer),
 			tx.NewRaw("UPDATE users SET link_owed = 0, picture = '' WHERE id IN "+theirs, issuer),
 			tx.NewRaw("DELETE FROM user_groups WHERE name = ? AND (by_provider = 1 OR user_id IN (SELECT id FROM users WHERE kipitid_banned = 1))",
