@@ -37,7 +37,10 @@ phone-first card that stays a card on a desktop.
   look the same). A language switch (English, Français) in the footer; the first choice follows `navigator.language`.
   A share of several files says "Someone shared 3 files with you", adds a Files row and its button is Open; unlocked,
   it shows "Download all" (the tar, with a line saying it is one .tar to open on a computer) and the list of files,
-  each a link of its own: on a phone, the files one by one.
+  each a link of its own: on a phone, the files one by one. Unlocked, "Check that the file arrived whole" unfolds each
+  file's SHA-256 with a copy button, or says it isn't ready yet (the page asks again every 5 s), and the command that
+  gives the received file's on Windows, macOS and Linux. The commands end where the file is dragged onto the window:
+  a file's name put into a shell command could run something.
   On a desktop the card is centred, `max-w-md`; there is nothing to fill a wider screen with.
 - **Homepage** (`/` signed out, on the admin side only; the public listener doesn't have it) — what kipitshare does, drawn
   from one invented share: a file in its upload pieces turned into a link, with its password and downloads left. Static
@@ -111,8 +114,8 @@ phone-first card that stays a card on a desktop.
 - **Drop:** anything copying into `/data/library/` (scp, rsync, `kubectl cp`, a container sharing the volume). A
   file is listed once settled: no path part starting with `.`, not `*.part`, `*.tmp` or `*.crdownload`, and its size
   and mtime unchanged for 10 s. The README tells writers to copy as `name.part` and rename at the end.
-- **Found by a scan** at start-up and every 5 s (`KIPITSHARE_SCAN_INTERVAL`), a stat walk only: no hashing, no
-  reading. The brief asked for fsnotify with a rescan behind it; the rescan alone does the job (see Open questions):
+- **Found by a scan** at start-up and every 5 s (`KIPITSHARE_SCAN_INTERVAL`), a stat walk only: no
+  reading (it only tells the checksums which files to hash). The brief asked for fsnotify with a rescan behind it; the rescan alone does the job (see Open questions):
   walking a few hundred entries costs well under a millisecond, the 10 s settle rule waits anyway, and inotify needs a
   watch per subfolder, a raised watch limit and care for moved folders. A dropped file appears 10 to 15 s after its
   last write.
@@ -120,6 +123,14 @@ phone-first card that stays a card on a desktop.
   and their links answer the public 404. If a file with the same path and size comes back, it is the same file
   again; one of another size at that path stays unlisted until the missing file is deleted. A listed file rewritten in
   place keeps the size it was listed with (both noted as `shortcut:` in the scan). Nothing crashes on a file vanishing mid-download: the open handle keeps serving it, the next request 404s.
+- **Checksums:** each file's SHA-256 is computed in the background, one file at a time, newest first, whole files read
+  through a 1 MiB buffer: at full speed when nothing else moves, about 20 MB/s while a file is sent or received, so the
+  disk stays the transfers'. The scan finds the files to hash: those without a checksum of what they are now, held still
+  for 10 s. It is kept with the version of the file it is of (size, mtime, inode), and each read compares that with the
+  disk: a changed file has none until its new one is ready, never the old one. Not the ctime, which a pod's `fsGroup`
+  touches on every file at each start; so a file rewritten in place at the same size with its mtime put back goes
+  unnoticed. A stop loses the file under way only: it starts again. A file that can't be read is logged and tried again
+  once it changes, or at the next start.
 - **Delete** (admin or API): removes the file from the volume, uploaded or dropped, and ends its shares
   (`file_deleted`).
 - **Delete a folder** (admin or API): each listed file under it goes as above, then the folders left empty; a file
@@ -193,8 +204,7 @@ phone-first card that stays a card on a desktop.
 
 ### Later, not in v1
 End-to-end encryption, S3 storage, playing in the browser, virus scanning, a zip of a share's files, unlocking a locked
-share (make a new one), a folder target for uploads,
-checksums shown on the page.
+share (make a new one), a folder target for uploads.
 
 ## Architecture
 
@@ -292,7 +302,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 |---|---|---|
 | `users`, `sessions`, `invites`, `passkeys`, `password_resets`, … | as kipitchat | the accounts module's tables; `users.picture` is the version of the picture kipitid has of them, from its sync |
 | `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
-| `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library |
+| `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at, sha256, sha256_of | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library; `sha256` in hex, `''` until computed, `sha256_of` the version of the file it is of (size, mtime, inode) |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
 | `shares` | id (22 chars), file_id, created_by, display_name, password_hash, password, max_downloads, downloads, expires_at, delete_file_on_end, notify_on_download, ended_at, end_reason (limit\|expired\|revoked\|file_deleted), failed_attempts, locked_at, created_at, visits, bytes_sent, sending_ms, last_sent_at | `visits` the sessions opened, `bytes_sent` what its files sent, `sending_ms` how long its sessions were sending (a session's parallel requests count once), `last_sent_at` its last bytes: the recap; `password_hash` and `password` `''` for no password, `password` `''` too once ended and for shares made before it; `max_downloads` NULL for unlimited |
 | `share_files` | share_id, file_id, position, downloads | every file of a share, in the recipient's order; `shares.file_id` stays, the first of them; `downloads` its whole downloads through this share |
@@ -314,7 +324,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | Method | Path | Does |
 |---|---|---|
 | GET | `/d/{id}` | the download page; `404` with the same page when the share isn't active (a share ended by its limit is still found for a live session of it) |
-| GET | `/d/{id}/info` | `{name, size, count, files?, downloadsLeft, expiresAt, password, unlocked}`: `size` all the files together, `count` how many, `files` (`[{name, size}]`, paths below the folder they share) once unlocked, for a share of several; `404 not_found` for unknown, ended, locked or missing |
+| GET | `/d/{id}/info` | `{name, size, count, files?, sha256?, downloadsLeft, expiresAt, password, unlocked}`: `size` all the files together, `count` how many, `files` (`[{name, size, sha256?}]`, paths below the folder they share) once unlocked, for a share of several; `sha256` the file's, once unlocked, for a share of one; no `sha256` while it isn't computed; `404 not_found` for unknown, ended, locked or missing |
 | POST | `/d/{id}/unlock` | `{password}` (no body for no password); `204`, and the session cookie `kipitshare_download` (`Path=/d/{id}`, HttpOnly, Secure when `KIPITSHARE_PUBLIC_URL` is https, SameSite=Strict, `Max-Age` 48 h; the server ends it 6 h after its last request); a live cookie of the share gets its own session back; `401 wrong_password`, `429 rate_limited` with `retry_after` (and `Retry-After`), `503 busy`, `404 not_found` |
 | GET HEAD | `/d/{id}/files/{n}` | file `n` (0 first) of the share, as `/file` serves one; `404 not_found` past its last |
 | GET HEAD | `/d/{id}/file` | for a share of several files, their tar (see Shares); else the file to a live session (Range, If-Range, ETag `"{size hex}-{mtime ns hex}"`, `Content-Type: application/octet-stream`, `Content-Disposition` with the file's name); `303` to `/d/{id}` otherwise; `404 not_found` when the share stopped; `503 busy` |
@@ -326,7 +336,7 @@ JSON. `/api/v1` takes a Bearer token or the admin session cookie (same-origin, a
 | Method | Path | Does |
 |---|---|---|
 | POST | `/api/v1/files?name=` | streams the body (or the name in `X-File-Name`, URL-encoded) → `201` the file `{id, path, size, mtime, origin, createdAt, missingAt?}` (`shares`: 0, a new file has none); a body cut short leaves nothing |
-| GET | `/api/v1/files` | every file not deleted, missing ones flagged; `shares` is how many of its shares haven't ended, `downloads` its whole downloads through any share |
+| GET | `/api/v1/files` | every file not deleted, missing ones flagged; `shares` is how many of its shares haven't ended, `downloads` its whole downloads through any share, `sha256` its checksum in hex, absent until computed |
 | DELETE | `/api/v1/files/{id}` | deletes the file from the volume and ends its shares; `204` |
 | DELETE | `/api/v1/folders?path=` | deletes every listed file under the folder as above, then its folders left empty; files not listed yet stay, with their folders; `204`, `404` when it holds no listed file |
 | OPTIONS | `/api/v1/uploads` | tus discovery: `Tus-Version: 1.0.0`, `Tus-Extension: creation,termination`, `Tus-Max-Size` (free space) |
@@ -388,8 +398,8 @@ Error codes of kipitshare's own: `not_found`, `invalid_name`, `invalid_share` (w
   finds as a drop.
 - **API tokens** see and change files and shares only; tokens, accounts and activity need the admin session. A
   revoked token is refused at its next request.
-- **Start-up** opens the database, migrates, scans the library and sweeps, nothing else: no file is read or hashed,
-  no certificate fetched. Under 2 s on a library of a thousand files (a test).
+- **Start-up** opens the database, migrates, scans the library and sweeps, nothing else: no file is read
+  (checksums are computed after, in the background), no certificate fetched. Under 2 s on a library of a thousand files (a test).
 
 ## Memory budgets
 
