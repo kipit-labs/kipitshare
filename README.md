@@ -47,7 +47,8 @@ sends 10 GB. Part of [kipit-labs](https://github.com/kipit-labs).
 
 - **Library**: upload from the browser (resumable: pause, reload, go on) or copy files onto the volume.
 - **Shares**: one link per share, with its own password, number of downloads and end date; revoke any time.
-- **Download page**: no account, no app; resumes where it stopped; English and French.
+- **Download page**: no account, no app; resumes where it stopped; shows the file's SHA-256 and how to check it arrived
+  whole; English and French.
 - **Homepage**: signed out, `/` presents the app, in English or French, with a link to sign in, and to sign up only when
   registration is open. Signed in, it is the library.
 - **Automation**: API tokens for scripts, a status endpoint for whatever scales the app down, an activity log.
@@ -116,6 +117,14 @@ No password: `curl -c jar -X POST …/unlock`. Run the second line again to resu
 many times it resumes. A share of several files gives them all as one `.tar` from `/file`, resumable the same way
 (`tar -xf name.tar`), or one at a time from `/files/0`, `/files/1`…
 
+To check that it arrived whole, compare its SHA-256 with the one of the server (hashed in the background: a big file's
+comes a few minutes after it, and is absent until then):
+
+```sh
+curl -b jar https://dl.example.com/d/q9Xc2LmA0vT7hKpR3sWbYe/info | jq -r '.sha256 // .files[].sha256'
+sha256sum film.mp4       # macOS: shasum -a 256 film.mp4; PowerShell: Get-FileHash film.mp4
+```
+
 To share a whole folder, copy it into the library (each file as `.part`, renamed when done, or the folder under a
 dotted name, renamed when done), then pick the folder in New share, or `--json '{"folder":"Holidays",…}'` below.
 
@@ -142,7 +151,7 @@ now.
 `expiresAt`, `deleteFileOnEnd`, `notifyOnDownload`; a field left out keeps its value): raising the limit or the end of a share that ended
 at either opens its link again. `"notifyOnDownload":true`, here or in a new share, emails its creator at each finished
 download; it needs a mail server (`KIPITSHARE_SMTP_*`), and only the creator turns it on. `GET /api/v1/shares/{id}/password` gives a share's password back (`{password}`) to its creator or an admin while the
-share is on. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
+share is on. `GET /api/v1/files` lists the files, each with its `sha256` once computed. Every route and error code is in [docs/design.md](docs/design.md#http-api); `/api/v1` keeps its fields and codes.
 
 ## Split mode
 
