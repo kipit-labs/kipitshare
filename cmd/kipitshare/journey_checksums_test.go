@@ -12,12 +12,34 @@ import (
 	"time"
 
 	"github.com/kipit-labs/kipitshare/internal/config"
+	"github.com/kipit-labs/kipitshare/internal/domain"
 )
 
 type sums struct {
 	Unlocked bool
 	SHA256   string
 	Files    []struct{ Name, SHA256 string }
+}
+
+// hashed is the library as c lists it, once a scan's files all have their checksum: they come in the background, and a
+// test comparing the database before and after something else has them there from the start.
+func (a *testApp) hashed(c *client) map[string]domain.File {
+	c.t.Helper()
+	if err := a.scan(c.t.Context()); err != nil {
+		c.t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); {
+		lib := c.library()
+		left := false
+		for _, f := range lib {
+			left = left || f.SHA256 == ""
+		}
+		if !left {
+			return lib
+		}
+	}
+	c.t.Fatal("files without a checksum")
+	return nil
 }
 
 // A recipient checks what they received: the file's SHA-256 is there once they unlocked the share, the API has it too,
