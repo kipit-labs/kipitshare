@@ -119,6 +119,15 @@ async function handle(req, res) {
     if (claims.iss === issuer && claims.aud === client.id) sessions.delete(cookie(req));
     return send(res, 302, "text/plain", "", { Location: url.searchParams.get("post_logout_redirect_uri") ?? app });
   }
+  // Not a provider's: an AI agent's own two pages (agents.e2e.ts), the document describing it and where the app sends its code.
+  if (url.pathname === "/agent.json") {
+    return send(res, 200, "application/json", JSON.stringify({
+      client_id: `${issuer}/agent.json`,
+      client_name: "Test agent",
+      redirect_uris: [`${issuer}/agent`],
+    }));
+  }
+  if (url.pathname === "/agent") return send(res, 200, "text/html; charset=utf-8", "<!doctype html><html lang=en><title>Agent</title><h1>Back at the agent</h1>");
   send(res, 404, "text/plain", "not found");
 }
 
