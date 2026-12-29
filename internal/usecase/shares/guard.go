@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// limiter counts failures per key over a sliding window, in memory.
+// limiter counts failures, or notices, per key over a sliding window, in memory.
 type limiter struct {
 	mu   sync.Mutex
 	n    int
@@ -37,6 +37,21 @@ func (l *limiter) wait(key string, now time.Time) time.Duration {
 func (l *limiter) add(key string, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.record(key, now)
+}
+
+// take counts one of key at now unless it has its n already; whether it did.
+func (l *limiter) take(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.recent(key, now)) >= l.n {
+		return false
+	}
+	l.record(key, now)
+	return true
+}
+
+func (l *limiter) record(key string, now time.Time) {
 	if len(l.hits) >= maxKeys {
 		// shortcut: past maxKeys live keys it keeps growing; a fixed-size table if a botnet ever comes.
 		for k := range l.hits {

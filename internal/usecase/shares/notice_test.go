@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -141,13 +142,14 @@ func TestNoticeHangs(t *testing.T) {
 		tried := 0
 		s, repo, _, logs := noticing(func(ctx context.Context, _ mail) error { tried++; <-ctx.Done(); return ctx.Err() })
 		start := time.Now()
-		for range noticeQueue + 3 {
+		for i := range noticeQueue + 3 {
+			repo.sh.ID = fmt.Sprint("share", i) // each under its own cap
 			finish(t, s, repo)
+			synctest.Wait()
 		}
 		if d := time.Since(start); d != 0 {
 			t.Errorf("the downloads waited %v", d)
 		}
-		synctest.Wait()
 		if n := strings.Count(logs.String(), "download notice"); n != 2 || tried != 1 {
 			t.Errorf("%d dropped past the queue, %d under way, want 2 and 1", n, tried)
 		}
@@ -155,5 +157,39 @@ func TestNoticeHangs(t *testing.T) {
 		if d := time.Since(start); d != noticeGrace {
 			t.Errorf("shutdown took %v", d)
 		}
+	})
+}
+
+// Someone downloads one share again and again while the mail server is slow: its creator gets noticeCap emails a day, the
+// downloads all count, the log says it once, and another share's notice still goes out.
+func TestNoticeFlood(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		slow, got := make(chan struct{}), map[string]int{}
+		s, repo, _, logs := noticing(func(_ context.Context, m mail) error { <-slow; got[m.subject]++; return nil })
+		s.clock = domain.SystemClock{}
+		flood := func(id string, n int) {
+			t.Helper()
+			repo.sh.ID, repo.sh.DisplayName = id, id
+			for range n {
+				finish(t, s, repo)
+			}
+			synctest.Wait()
+		}
+		flood("loud", 3*noticeQueue)
+		flood("quiet", 1)
+		close(slow)
+		synctest.Wait()
+		if loud, quiet := got["“loud” was downloaded"], got["“quiet” was downloaded"]; loud != noticeCap || quiet != 1 {
+			t.Errorf("%d emails of the flooded share, %d of the other, want %d and 1", loud, quiet, noticeCap)
+		}
+		if n := strings.Count(logs.String(), "\n"); n != 1 || !strings.Contains(logs.String(), "share=loud") {
+			t.Errorf("%d log lines, want one on the flooded share: %.300s", n, logs)
+		}
+		time.Sleep(noticeDay)
+		flood("loud", 1)
+		if n := got["“loud” was downloaded"]; n != noticeCap+1 {
+			t.Errorf("a day later: %d emails, want one more", n)
+		}
+		s.Wait()
 	})
 }

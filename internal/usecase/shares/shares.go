@@ -66,6 +66,8 @@ type Service struct {
 	mailer      domain.Mailer
 	appURL      string
 	mailing     *gate
+	noticed     *limiter // notices by share
+	capLogged   *limiter // the log line of a share past its cap
 	noticing    sync.WaitGroup
 	noticeCtx   context.Context
 	stopNotices context.CancelFunc
@@ -77,7 +79,8 @@ func NewService(repo domain.ShareRepository, users domain.UserRepository, lib *l
 	ctx, stop := context.WithCancel(context.Background())
 	return &Service{repo: repo, users: users, lib: lib, open: open, hasher: hasher, clock: clock, log: log, publicURL: publicURL,
 		hashing: newGate(8), byIP: newLimiter(5, time.Minute), byShare: newLimiter(5, time.Minute), serving: newSlots(16, 128),
-		mailer: mailer, appURL: appURL, mailing: newGate(noticeQueue), noticeCtx: ctx, stopNotices: stop}
+		mailer: mailer, appURL: appURL, mailing: newGate(noticeQueue), noticed: newLimiter(noticeCap, noticeDay),
+		capLogged: newLimiter(1, noticeDay), noticeCtx: ctx, stopNotices: stop}
 }
 
 // URL is share id's link.

@@ -139,8 +139,10 @@ phone-first card that stays a card on a desktop.
   a session's download is counted (see Counting), so resumes and ranges send one. It names the share and links to the
   Shares page, never to the share; no password, no IP address (the activity log has it). Only the creator turns it on
   (an admin may turn it off), and only on a server with mail. Sent after the count, in the background, one at a time,
-  tried once: a mail server may fail after taking an email, and trying again could send it twice. Up to 100 wait; more
-  are dropped, and like one that fails, logged. A shutdown gives them 30 s. Email rather than Web Push: the mail server
+  tried once: a mail server may fail after taking an email, and trying again could send it twice. At most 50
+  a share in 24 h (in memory, a restart starts again): whoever has the link of an unlimited share could otherwise fill its
+  creator's inbox. Past it the downloads go on, the notices are dropped and the log says so once a day per share. Up to
+  100 wait, so one share takes half of the queue at most; more are dropped, and like one that fails, logged. A shutdown gives them 30 s. Email rather than Web Push: the mail server
   is already there for the accounts, where push needs a service worker, keys and subscriptions for an app that isn't a PWA.
 - **Several files:** `fileIds` (in the order given) or `folder` (its files now, by path) in place of `fileId`; a
   `fileIds` that repeats a file or names one missing is `invalid_share` (`fileIds`), a folder with no file
