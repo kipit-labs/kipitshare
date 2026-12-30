@@ -314,9 +314,9 @@ web/
 - No PWA: an admin tool used now and then and a download page opened once don't need an install or offline shell.
 - Image `ghcr.io/kipit-labs/kipitshare`, distroless static, non-root, amd64 and arm64.
 
-### The first install (context, not features)
+### An example install (context, not features)
 A pod on a VPS with a public IP: the public listener on `hostPort: 443` with built-in TLS for `dl.<domain>`, the
-admin listener reachable over the VPN only. A homelab control panel reads `/api/v1/status` and scales the app to
+admin listener reachable over the VPN only. A control panel reads `/api/v1/status` and scales the app to
 zero when `activeShares` is 0. Its converter (ffmpeg, another pod) uploads the MP4 with `POST /api/v1/files` over
 the private network and creates the share with `POST /api/v1/shares`, with an API token. The README carries a
 Kubernetes example of exactly this (split mode, hostPort, one volume, `Recreate`).
@@ -514,5 +514,3 @@ One PR stack per phase.
 - **Max downloads as a hard cap?** As written, the limit is checked at unlock and a few sessions open at the same
   time can each finish. Reserving a slot per open session makes it exact, but then an abandoned session holds a
   slot for up to 6 h and blocks the recipient's other device.
-- **Where the first install's manifests live** — the homelab ops repo with ArgoCD like kipitchat, or the control
-  panel's own deploy.
