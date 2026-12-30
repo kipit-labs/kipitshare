@@ -60,7 +60,8 @@ phone-first card that stays a card on a desktop.
   notifies nobody of anyone, and it keeps no friendship. The sync takes them and drops them (`NoFriendships`).
 - **Library** — browsed like folders: the open folder's subfolders (files and bytes under each) then its files, a path
   back up, the folder in the address (`?in=films/old reels`) so back and reload keep it. Each file: name, size, Upload
-  or Drop badge, active shares, added, actions Share and Delete; a filter by name searches the open folder and the ones
+  or Drop badge, active shares, added, actions Share and Delete, as a list or as tiles (kipitidy's `FileGrid`: the
+  extension under the file's icon, the size, the active shares, the actions in a menu), the view kept on the device; a filter by name searches the open folder and the ones
   under it, each result saying where it is. A file gone from the volume shows "Missing" until its shares end. An
   Upload button, and on a desktop a drop zone over the whole page. Uploads in progress sit above the table: name,
   progress, speed, time left, pause, resume, cancel. The picker, the drop zones and the upload rows are kipitidy's

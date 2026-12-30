@@ -24,6 +24,12 @@
     "locked_other": "{{count}} locked"
   },
   "library": {
+    "view": "View",
+    "viewGrid": "Grid",
+    "viewList": "List",
+    "folders": "Folders",
+    "files": "Files",
+    "actionsFor": "Actions for {{name}}",
     "title": "Library",
     "description": "The files that can be shared: uploaded here, or copied into /data/library on the volume.",
     "empty": "No files yet",

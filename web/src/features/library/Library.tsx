@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { FileDropOverlay, FilePicker, formatBytes } from "@kipit-labs/kipitidy/file-picker";
+import { FileViewSwitch, useFileView } from "@kipit-labs/kipitidy/file-view";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Loading } from "@kipit-labs/kipitidy/loading";
 import { PageHeader } from "@kipit-labs/kipitidy/page-header";
@@ -15,7 +16,7 @@ import { errorMessage } from "@/lib/errors";
 import { Files } from "./Files";
 import { useUploads, type Row } from "./uploads";
 
-/** The library: its files as a table on desktops and cards on phones, the uploads under way above them. Files dropped
+/** The library: its files as tiles, or as a table on desktops and cards on phones, the uploads under way above them. Files dropped
  * anywhere on the page are uploaded. */
 export function LibraryPage() {
   const { t, i18n } = useTranslation();
@@ -25,6 +26,7 @@ export function LibraryPage() {
   const input = useRef<HTMLInputElement>(null);
   const pickFile = () => input.current?.click();
   const [filter, setFilter] = useState("");
+  const [view, setView] = useFileView("kipitshare.view", "list");
 
   const list = files.data ?? [];
   const missing = list.filter((f) => f.missingAt).length;
@@ -43,6 +45,15 @@ export function LibraryPage() {
           description={summary}
           actions={
             <div className="flex w-full items-center gap-2 sm:w-auto">
+              {list.length > 0 && (
+                <FileViewSwitch
+                  size="lg"
+                  view={view}
+                  onViewChange={setView}
+                  labels={{ view: t("library.view"), grid: t("library.viewGrid"), list: t("library.viewList") }}
+                  className="shrink-0"
+                />
+              )}
               {list.length > 0 && (
                 <FloatingInput
                   type="search"
@@ -103,7 +114,7 @@ export function LibraryPage() {
             buttonLabel={t("library.choose")}
           />
         ) : (
-          <Files list={list} filter={filter} bytes={bytes} />
+          <Files list={list} filter={filter} as={view} bytes={bytes} />
         )}
         <p className="flex items-center gap-3 rounded-xl border border-dashed p-4 text-sm text-muted-foreground lg:p-5">
           <Upload className="size-5 shrink-0" aria-hidden />

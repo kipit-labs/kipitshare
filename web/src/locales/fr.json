@@ -25,6 +25,12 @@
     "locked_other": "{{count}} verrouillés"
   },
   "library": {
+    "view": "Affichage",
+    "viewGrid": "Grille",
+    "viewList": "Liste",
+    "folders": "Dossiers",
+    "files": "Fichiers",
+    "actionsFor": "Actions pour {{name}}",
     "title": "Bibliothèque",
     "description": "Les fichiers à partager : envoyés ici, ou copiés dans /data/library sur le volume.",
     "empty": "Aucun fichier pour l'instant",

@@ -1,29 +1,27 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Folder, Share2, Trash2 } from "lucide-react";
+import { ChevronRight, Folder, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Badge } from "@kipit-labs/kipitidy/badge";
 import { Button } from "@kipit-labs/kipitidy/button";
-import { ConfirmDialog } from "@kipit-labs/kipitidy/confirm-dialog";
 import { FileName } from "@kipit-labs/kipitidy/file-name";
+import type { FileView } from "@kipit-labs/kipitidy/file-view";
 import { IconTile } from "@kipit-labs/kipitidy/icon-tile";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
-import { api, type LibraryFile } from "@/lib/api";
+import type { LibraryFile } from "@/lib/api";
 
 import { NewShareDialog } from "../shares/NewShare";
 
-import { browse, crumbs, split, type Folder as Dir } from "./group";
+import { Delete } from "./Delete";
+import { FilesGrid } from "./FilesGrid";
+import { at, browse, crumbs, split, type Folder as Dir } from "./group";
 import { fileIcon } from "./kind";
 
 type Bytes = (n: number) => string;
 
-/** A folder's place in the address: `?in=films/old%20reels`, nothing for the root. */
-const at = (path: string) => ({ search: path ? `?${new URLSearchParams({ in: path })}` : "" });
-
 /** The library as folders: the open one's subfolders, then its files; the path above leads back up. A filter searches
  * the open folder and every folder under it. */
-export function Files({ list, filter, bytes }: { list: LibraryFile[]; filter: string; bytes: Bytes }) {
+export function Files({ list, filter, as, bytes }: { list: LibraryFile[]; filter: string; as: FileView; bytes: Bytes }) {
   const { t, i18n } = useTranslation();
   const dir = useSearchParams()[0].get("in") ?? "";
   const prefix = dir ? `${dir}/` : "";
@@ -39,6 +37,8 @@ export function Files({ list, filter, bytes }: { list: LibraryFile[]; filter: st
       {dir && <Path dir={dir} />}
       {empty ? (
         <p className="py-8 text-center text-muted-foreground">{t(q ? "library.noMatch" : "library.emptyFolder")}</p>
+      ) : as === "grid" ? (
+        <FilesGrid {...view} where={where} bytes={bytes} />
       ) : (
         <>
           <div className="hidden overflow-hidden rounded-xl border bg-card lg:block">
@@ -235,43 +235,6 @@ function ShareButton({ file, folder, labelled }: { file?: LibraryFile; folder?: 
           {labelled && t("library.share")}
         </Button>
       }
-    />
-  );
-}
-
-/** Delete removes a file, or a folder with every file under it, once confirmed. */
-function Delete({ file, folder }: { file?: LibraryFile; folder?: Dir }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const name = file?.path ?? folder!.path;
-  const del = useMutation({
-    mutationFn: () => (file ? api.deleteFile(file.id) : api.deleteFolder(folder!.path)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["files"] }),
-  });
-  return (
-    <ConfirmDialog
-      trigger={
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          aria-label={t("library.deleteLabel", { name })}
-          loading={del.isPending}
-        >
-          <Trash2 />
-        </Button>
-      }
-      title={t("library.deleteTitle", { name })}
-      description={
-        folder
-          ? t("library.deleteFolder", { count: folder.files })
-          : file!.shares
-            ? t("library.deleteShares", { count: file!.shares })
-            : t("library.deleteDescription")
-      }
-      confirmLabel={t("library.delete")}
-      destructive
-      onConfirm={() => del.mutate()}
     />
   );
 }
