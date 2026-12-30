@@ -21,6 +21,7 @@ import { LibraryPage } from "./features/library/Library";
 import { Me } from "./features/me/Me";
 import { SharesPage } from "./features/shares/Shares";
 import { ActivityPage } from "./features/activity/Activity";
+import { Theme } from "./features/layout/Theme";
 import { TokensPage } from "./features/tokens/Tokens";
 
 // A 401 anywhere means the session (or the sign-in waiting for its second step) is gone: re-check auth to show the
@@ -85,6 +86,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
+        <Theme />
         <TooltipProvider>
           <RouterProvider router={router} />
           <Toaster position="top-center" mobilePosition="top-center" />
