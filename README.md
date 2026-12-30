@@ -217,6 +217,10 @@ of the two holds.
 People's pictures at kipitid (0.10 or later) show here too. Someone blocked at kipitid or in another app isn't kept
 from anything here: every account sees all the files, all the shares and the activity.
 
+kipitshare can wear kipitid's theme (0.12.0 or later): "Use this server's theme" on kipitshare, in Admin › Apps at
+kipitid, gives it the colours, corners, font and density set there, within 5 minutes and at the next page load. Off, or
+alone, it has its own; the page a share link opens always does.
+
 Once kipitid's sync wrote its database, kipitshare starts connected to kipitid only, until it leaves it.
 
 ### Leaving kipitid

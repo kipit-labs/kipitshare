@@ -46,6 +46,8 @@ type Services struct {
 	Poke http.HandlerFunc
 	// Picture is a person's picture of that version, from kipitid; nil when not connected to it.
 	Picture func(ctx context.Context, userID, version string) ([]byte, error)
+	// Theme is the look to take from kipitid, zero for the app's own: nil when not connected to it.
+	Theme func() client.Theme
 	// Kipitid is whether the provider is kipitid: its account page then links back here.
 	Kipitid bool
 }
@@ -58,11 +60,12 @@ type API struct {
 	limiter accountshttp.Limiter // forged sign-in callbacks, per network
 	oidc    *client.Client       // nil: no provider
 	kipitid bool
+	theme   func() client.Theme // nil: not connected to kipitid
 	handler http.Handler
 }
 
 func New(s Services, cfg config.Config, log *slog.Logger) *API {
-	a := &API{svc: s.Accounts, cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid}
+	a := &API{svc: s.Accounts, cfg: cfg, log: log, limiter: accountshttp.NewLimiter(10, 15*time.Minute), kipitid: s.Kipitid, theme: s.Theme}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	if cfg.OIDCIssuer != "" {

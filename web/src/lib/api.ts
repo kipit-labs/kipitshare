@@ -1,4 +1,5 @@
 import type { Account, AuthState as AccountsState } from "@kipit-labs/accounts";
+import type { AppTheme } from "@kipit-labs/kipitidy/app-theme";
 
 export { isAdmin } from "@kipit-labs/accounts";
 
@@ -49,7 +50,7 @@ export const pictureOf = (u: Account & { picture?: string }) => (u.picture ? `/a
 
 /** The accounts module's state; oidc is the provider's issuer, when there is one, account its account page when it is
  * kipitid. */
-export type AuthState = AccountsState<User> & { oidc?: string; account?: string };
+export type AuthState = AccountsState<User> & { oidc?: string; account?: string; /** The look kipitid's admin has the app take, unset for its own. */ theme?: AppTheme };
 
 /** A file of the library; path is relative to it, folders included. */
 export type LibraryFile = {

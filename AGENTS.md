@@ -53,7 +53,8 @@ https://claude.ai/artifact/BAR8QcQG1hu3uB5qLDVE7p (the owner's design canvas).
   share (API client, tus client, errors, formats).
 - The admin app is designed for phones and desktops alike (phone 390×844, desktop from 1024 px: the layouts of
   `docs/design.md` Screens); the download page is phone first. Theme via kipitidy's `theme.css`; the only overrides
-  are the sky `--primary` and `--sidebar-primary` (kipitshare's kipit-labs colour, slot 5) in the CSS entry files.
+  are the sky `--primary` and `--sidebar-primary` (kipitshare's kipit-labs colour, slot 5) in the CSS entry files. Connected, kipitid's theme may
+  replace them (`features/layout/Theme.tsx`): a colour comes from a token, never written in a component.
 - Account pages (sign-in, sign-up, account, sessions, passkeys, second factors, members, invites, audit log) come from
   `@kipit-labs/accounts`. Don't rebuild one in `web/src`: change the package in the kipitid repo.
 - Sign-up is invite-only unless the hoster sets `KIPITSHARE_REGISTRATION_ENABLED`. The first account always needs the
