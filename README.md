@@ -24,7 +24,7 @@
   <tr>
     <td width="33%"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.png">
-  <img alt="The library: files uploaded from the browser or dropped onto the volume, with their size and shares" src="docs/screenshots/library-light.png">
+  <img alt="The library: folders and files, uploaded from the browser or dropped onto the volume, with their size and shares" src="docs/screenshots/library-light.png">
 </picture></td>
     <td width="33%"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-share-dark.png">
