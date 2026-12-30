@@ -40,8 +40,9 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 /** The accounts package's requests, made by request so they throw ApiError: url is the full path, /api included. */
 export const fetcher = <T>(url: string, init: RequestInit) => request<T>(url.replace(/^\/api/, ""), init);
 
-/** The account of the accounts module; picture is the version of the one they have at kipitid, if any. */
-export type User = Account & { picture?: string };
+/** The account of the accounts module; picture is the version of the one they have at kipitid, if any, avatarId
+ * their id there, which their generated avatar is drawn from. */
+export type User = Account & { picture?: string; avatarId?: string };
 
 /** Where u's picture is; undefined without one: the generated avatar shows. */
 export const pictureOf = (u: Account & { picture?: string }) => (u.picture ? `/api/social/people/${u.id}/picture?v=${encodeURIComponent(u.picture)}` : undefined);

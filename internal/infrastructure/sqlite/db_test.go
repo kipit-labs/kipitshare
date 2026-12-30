@@ -60,19 +60,24 @@ func TestMigrateSnapshotsAndRefusesNewer(t *testing.T) {
 	}
 }
 
-// A share made before shares had several files keeps its one file.
-func TestShareFilesBackfill(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "k.db")
+// migrationsBefore are the migrations up to version's, left out.
+func migrationsBefore(version string) fstest.MapFS {
 	before := fstest.MapFS{}
 	entries, _ := fs.ReadDir(migrations, "migrations")
 	for _, e := range entries {
-		if e.Name() < "00006" {
+		if e.Name() < version {
 			b, _ := fs.ReadFile(migrations, "migrations/"+e.Name())
 			before[e.Name()] = &fstest.MapFile{Data: b}
 		}
 	}
-	db, err := openDB(ctx, path, before)
+	return before
+}
+
+// A share made before shares had several files keeps its one file.
+func TestShareFilesBackfill(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "k.db")
+	db, err := openDB(ctx, path, migrationsBefore("00006"))
 	if err != nil {
 		t.Fatal(err)
 	}

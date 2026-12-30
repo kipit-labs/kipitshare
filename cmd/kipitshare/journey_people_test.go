@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"net/http"
+	"path/filepath"
 	"testing"
 
 	kipitid "github.com/kipit-labs/kipitid/client"
@@ -10,7 +12,7 @@ import (
 
 // pictured is a user as their own and the admins' JSON shows them.
 type pictured struct {
-	ID, Email, Picture string
+	ID, Email, Picture, AvatarID string
 }
 
 func pictureOf(t *testing.T, c *client) pictured {
@@ -63,12 +65,64 @@ func TestJourneyPictures(t *testing.T) {
 	want(t, "the old one", ana.do("GET", at+"?v=v1", nil, nil), http.StatusNotFound, "not_found")
 }
 
+// The generated avatar is drawn from the person's id at kipitid, the same in every app: the sync brings it, leaving
+// kipitshare keeps it, and a start fills it in a database synced before it was kept.
+func TestJourneyAvatarIDs(t *testing.T) {
+	w := connected(t)
+	ana := w.signInFrom(&clienttest.User{Subject: "sub-ana", Groups: []string{"kipitshare:admin"}, AMR: []string{"pwd", "mfa"}})
+	w.k.SetUser(kipitid.User{Subject: "sub-ana", Name: "Ana"})
+	bo := w.signIn("sub-bo", "Bo")
+	w.pull()
+	check := func(when string) {
+		t.Helper()
+		var people []pictured
+		want(t, "the admins' people", ana.do("GET", "/api/admin/users", nil, &people), http.StatusOK)
+		if len(people) != 2 {
+			t.Fatalf("%s: people = %+v", when, people)
+		}
+		for _, p := range append(people, pictureOf(t, ana)) {
+			if p.AvatarID+"@kipitshare.test" != p.Email {
+				t.Errorf("%s: %+v", when, p)
+			}
+		}
+	}
+	check("synced")
+	want(t, "bo leaves", bo.do("DELETE", "/api/me", map[string]string{}, nil), http.StatusNoContent)
+	w.signInFrom(&clienttest.User{Subject: "sub-bo"})
+	check("bo back")
+
+	db, err := sql.Open("sqlite", filepath.Join(w.app.dir, "kipitshare.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.ExecContext(t.Context(), "UPDATE users SET avatar_id = ''"); err != nil {
+		t.Fatal(err)
+	}
+	w.app.restarted(t, withOIDC(w.k.Provider, false))
+	if u, err := w.bySubject("sub-ana"); err != nil || u.AvatarID != "sub-ana" {
+		t.Errorf("restarted: %+v, %v", u, err)
+	}
+}
+
+// Another provider's subject can be an email: nobody's avatar id is one.
+func TestJourneyNoAvatarIDElsewhere(t *testing.T) {
+	idp := clienttest.New(t, "kipitshare", oidcSecret)
+	app := newTestAppWith(t, withOIDC(idp, false))
+	idp.SignIn(&clienttest.User{Subject: "ana@elsewhere.test", Email: "ana@kipitshare.test", Name: "Ana"})
+	ana := app.browser(t)
+	ana.visit(kipitid.StartPath)
+	if u := pictureOf(t, ana); u.Email == "" || u.AvatarID != "" {
+		t.Errorf("ana = %+v", u)
+	}
+}
+
 // Without kipitid nobody has a picture, and the route says so.
 func TestJourneyNoPictures(t *testing.T) {
 	app := newTestApp(t)
 	adm := app.setUp(t)
 	u := pictureOf(t, adm)
-	if u.Picture != "" {
+	if u.Picture != "" || u.AvatarID != "" {
 		t.Errorf("picture = %+v", u)
 	}
 	want(t, "a picture", adm.do("GET", "/api/social/people/"+u.ID+"/picture?v=v1", nil, nil), http.StatusNotFound, "not_found")

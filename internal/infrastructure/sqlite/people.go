@@ -34,7 +34,8 @@ const cursorSetting = "kipitid_cursor"
 // UpsertUser keeps kipitid's profile and ban, not u.SessionsRevokedAt: that is any sign-out, of one kipitid session too,
 // and the sign-ins from the user's other ones must still start sessions. RevokeSessions keeps the sign-outs everywhere.
 func (p People) UpsertUser(ctx context.Context, u client.User) error {
-	row := userRow{ID: ids.New(), Name: u.Name, Language: u.Language, CreatedAt: now(), KipitidBanned: u.Banned, Picture: u.Picture}
+	row := userRow{ID: ids.New(), Name: u.Name, Language: u.Language, CreatedAt: now(), KipitidBanned: u.Banned,
+		Picture: u.Picture, AvatarID: u.Subject}
 	// A language kipitshare doesn't know (kipitid's newer ones) follows the browser rather than stall the sync.
 	if row.Language != "en" && row.Language != "fr" {
 		row.Language = ""
@@ -51,9 +52,17 @@ func (p People) UpsertUser(ctx context.Context, u client.User) error {
 		} else if err != nil {
 			return mapErr(err)
 		}
-		_, err = tx.NewUpdate().Model(&row).Column("name", "language", "kipitid_banned", "picture").Where("id = ?", id).Exec(ctx)
+		_, err = tx.NewUpdate().Model(&row).Column("name", "language", "kipitid_banned", "picture", "avatar_id").Where("id = ?", id).Exec(ctx)
 		return mapErr(err)
 	})
+}
+
+// FillAvatarIDs gives an avatar id to the people synced before there was one: the sync brings back only who changes. The
+// issuer must be kipitid: another provider's subject can be an email, and others see this value.
+func (p People) FillAvatarIDs(ctx context.Context) error {
+	_, err := p.s.db.NewRaw(`UPDATE users SET avatar_id = i.subject FROM identities AS i
+		WHERE i.user_id = users.id AND i.issuer = ? AND users.avatar_id = ''`, p.issuer).Exec(ctx)
+	return mapErr(err)
 }
 
 // of is the condition that column holds the user id of an issuer's subject: the issuer and subject are its arguments.

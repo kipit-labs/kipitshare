@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -62,11 +63,11 @@ func TestPeopleUpsert(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := s.GetUser(ctx, ana.ID); got.Name != "Ana B" || got.Language != "fr" || got.Email != "ana@example.com" {
+	if got, _ := s.GetUser(ctx, ana.ID); got.Name != "Ana B" || got.Language != "fr" || got.Email != "ana@example.com" || got.AvatarID != "sub-ana" {
 		t.Errorf("ana = %+v", got)
 	}
 	bo, err := bySubject(s, "sub-bo")
-	if err != nil || bo.Name != "Bo B" || bo.Email != "" || bo.Language != "" || !bo.KipitidBanned {
+	if err != nil || bo.Name != "Bo B" || bo.Email != "" || bo.Language != "" || !bo.KipitidBanned || bo.AvatarID != "sub-bo" {
 		t.Errorf("bo = %+v, %v", bo, err)
 	}
 	if n, _ := s.CountUsers(ctx); n != 1 {
@@ -87,6 +88,42 @@ func TestPeopleUpsert(t *testing.T) {
 	}
 	if subs, err := p.Subjects(ctx); err != nil || !slices.Equal(subs, []string{"sub-ana", "sub-bo", "sub-o"}) {
 		t.Errorf("Subjects = %v, %v", subs, err)
+	}
+}
+
+// A database synced before there were avatar ids gets them at start, kipitid's people alone: not an account of the
+// app's own, nor one of another provider, whose subject others mustn't see.
+func TestFillAvatarIDs(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "k.db")
+	db, err := openDB(ctx, path, migrationsBefore("00012"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, email, password_hash, created_at) VALUES ('ana', 'ana@b.c', '', '2026-12-05'),
+			('bo', NULL, '', '2026-12-05'), ('own', 'own@b.c', 'h', '2026-12-05'), ('ext', 'ext@b.c', '', '2026-12-05')`,
+		`INSERT INTO identities (id, user_id, issuer, subject, created_at) VALUES ('1', 'ana', 'https://other.example', 'ana@b.c', '2026-12-05'),
+			('2', 'ana', '` + idp + `', 'sub-ana', '2026-12-05'), ('3', 'bo', '` + idp + `', 'sub-bo', '2026-12-05'),
+			('4', 'ext', 'https://other.example', 'ext@b.c', '2026-12-05')`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.People(idp).FillAvatarIDs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"ana": "sub-ana", "bo": "sub-bo", "own": "", "ext": ""} {
+		if u, err := s.GetUser(ctx, id); err != nil || u.AvatarID != want {
+			t.Errorf("%s's avatar id = %q, %v; want %q", id, u.AvatarID, err, want)
+		}
 	}
 }
 
@@ -187,7 +224,7 @@ func TestHandOver(t *testing.T) {
 		}
 	}
 	got, _ := s.GetUser(ctx, ana.ID)
-	if !got.LinkOwed || got.Name != "Ana K" || got.Language != "en" || !got.KipitidBanned || got.PasswordHash != "h" {
+	if !got.LinkOwed || got.Name != "Ana K" || got.Language != "en" || !got.KipitidBanned || got.PasswordHash != "h" || got.AvatarID != "sub-ana" {
 		t.Errorf("ana linked = %+v", got)
 	}
 	if id, _ := p.UserID(ctx, "sub-ana"); id != ana.ID {
