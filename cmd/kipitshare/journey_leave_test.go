@@ -266,12 +266,13 @@ func (l *leaving) checkRows(before, after map[string][]string) {
 	if got := edited(after["identities"], " issuer=left:", " issuer="); !slices.Equal(got, before["identities"]) {
 		t.Errorf("identities = %v\nwere %v", got, before["identities"])
 	}
-	const ban = `banned_at=\S.*? ban_reason=|kipitid_banned=\d|picture=\S*`
+	const ban = `banned_at=\S.*? ban_reason=|kipitid_banned=\d|picture=\S*|avatar_id=\S*`
 	if got, was := edited(after["users"], ban, ""), edited(before["users"], ban, ""); !slices.Equal(got, was) {
 		t.Errorf("users = %v\nwere %v", got, was)
 	}
-	// kipitid's pictures can't be asked for anymore.
-	if had, has := strings.Join(before["users"], "\n"), strings.Join(after["users"], "\n"); !strings.Contains(had, "picture=v1") || strings.Contains(has, "picture=v1") {
+	// kipitid's pictures can't be asked for anymore; its ids go too.
+	if had, has := strings.Join(before["users"], "\n"), strings.Join(after["users"], "\n"); !strings.Contains(had, "picture=v1") || strings.Contains(has, "picture=v1") ||
+		!strings.Contains(had, "avatar_id=sub-") || strings.Contains(has, "avatar_id=sub-") {
 		t.Errorf("pictures: users = %v", after["users"])
 	}
 	if n := len(after["audit_events"]) - len(before["audit_events"]); n != 2 {

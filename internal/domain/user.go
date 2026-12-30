@@ -18,6 +18,9 @@ type User struct {
 	KipitidBanned     bool       `json:"-"`
 	// Picture is the version of the picture kipitid has of them, "" without one; it comes from the sync too.
 	Picture string `json:"picture,omitempty"`
+	// AvatarID is their id at kipitid, which their generated avatar is drawn from, the same in every app; "" for an
+	// account not kipitid's. Never another provider's subject.
+	AvatarID string `json:"avatarId,omitempty"`
 }
 
 // UserRepository keeps what is kipitshare's own of the accounts; the rest is the accounts module's Repo.

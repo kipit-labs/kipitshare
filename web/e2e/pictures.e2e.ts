@@ -41,3 +41,16 @@ test("a picture that can't be had leaves the generated avatar", async ({ page, a
   await expect(page.getByRole("main").getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
   await expect.poll(() => shown(page.getByRole("main"))).toBe(0);
 });
+
+test("the generated avatar is drawn from the id at kipitid, not the one here", async ({ page, account: _ }) => {
+  const face = page.getByRole("main").getByRole("heading", { name: "Profile" }).locator("svg");
+  const faceOf = async (ids: object) => {
+    await page.unroute("**/api/auth/state");
+    await change(page, "**/api/auth/state", (s: { user: object }) => ({ ...s, user: { ...s.user, ...ids } }));
+    await page.goto("/settings");
+    return face.innerHTML();
+  };
+  const elsewhere = await faceOf({ avatarId: "sub-ana" });
+  expect(await faceOf({ id: "another", avatarId: "sub-ana" })).toBe(elsewhere);
+  expect(await faceOf({})).not.toBe(elsewhere);
+});

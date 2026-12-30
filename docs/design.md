@@ -55,7 +55,7 @@ phone-first card that stays a card on a desktop.
   size, badges, a ⋯ menu); dialogs become bottom sheets (`responsive-sheet`).
 - **People** show in three places: the sidebar's account, the account page and the admins' *Members and invites*, with
   their picture at kipitid (`GET /api/social/people/{id}/picture?v=`, asked of kipitid for the signed-in; the browser
-  keeps it), or the generated avatar.
+  keeps it), or the generated avatar, drawn from their id at kipitid (`avatarId`): the same in every app.
 - **Blocks** made at kipitid or in another app change nothing here: files, shares and activity are everyone's, the app
   notifies nobody of anyone, and it keeps no friendship. The sync takes them and drops them (`NoFriendships`).
 - **Library** — browsed like folders: the open folder's subfolders (files and bytes under each) then its files, a path
@@ -326,7 +326,7 @@ SQLite STRICT tables, TEXT ULID ids except share ids, UTC TEXT times.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `users`, `sessions`, `invites`, `passkeys`, `password_resets`, … | as kipitchat | the accounts module's tables; `users.picture` is the version of the picture kipitid has of them, from its sync |
+| `users`, `sessions`, `invites`, `passkeys`, `password_resets`, … | as kipitchat | the accounts module's tables; `users.picture` is the version of the picture kipitid has of them, `users.avatar_id` their id there, both from its sync |
 | `settings` | key, value | the instance's own values: the key signing device cookies (`device_key`), how far kipitid's sync got (`kipitid_cursor`), the kipitid the app left (`kipitid_left`) |
 | `files` | path (unique), size, mtime, origin (upload\|drop), created_at, missing_at, deleted_at, sha256, sha256_of | a deleted file keeps its row so its ended shares still say what they shared; path relative to the library; `sha256` in hex, `''` until computed, `sha256_of` the version of the file it is of (size, mtime, inode) |
 | `uploads` | id, owner_id, name, length, created_at, updated_at | tus state; the bytes are `/data/.incoming/{id}` and their size on disk is the offset (no column); written before the incoming file, so the start-up sweep never takes a live upload's bytes for an orphan; gone once renamed into the library or swept. API tokens act as their user (phase 4) |
