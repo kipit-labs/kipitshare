@@ -34,21 +34,36 @@ const DAY = 86_400;
 const LIMITS = ["1", "3", "10", "unlimited", "other"] as const;
 const ENDS = [1, 7, 30] as const;
 
-/** The New share dialog, opened by trigger: the form, then the link and the password, shown this once. file is the
+/** The New share dialog, opened by trigger, or by open from a menu: the form, then the link and the password, shown this once. file is the
  * file to share, folder the folder of the library to share, else the dialog asks for files, or a folder. */
-export function NewShareDialog({ file, folder, trigger }: { file?: LibraryFile; folder?: string; trigger: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function NewShareDialog({
+  file,
+  folder,
+  trigger,
+  open: controlled,
+  onOpenChange,
+}: {
+  file?: LibraryFile;
+  folder?: string;
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
   const [created, setCreated] = useState<{ share: Share; password: string }>();
   const { t } = useTranslation();
+  const setOpen = (o: boolean) => {
+    setOwn(o);
+    onOpenChange?.(o);
+    if (!o) setCreated(undefined);
+  };
   return (
     <ResponsiveSheet
       open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (!o) setCreated(undefined);
-      }}
+      onOpenChange={setOpen}
     >
-      <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>
+      {trigger && <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>}
       <ResponsiveSheetContent className="max-h-[90svh]">
         {created ? (
           <Created {...created} onDone={() => setOpen(false)} />

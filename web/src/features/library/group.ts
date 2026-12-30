@@ -32,3 +32,6 @@ export function browse<F extends { path: string; size: number }>(files: F[], dir
 /** The folders leading to a folder, from the root's first one down to it. */
 export const crumbs = (dir: string) =>
   dir ? dir.split("/").map((name, i, parts) => ({ name, path: parts.slice(0, i + 1).join("/") })) : [];
+
+/** A folder's place in the address: `?in=films/old%20reels`, nothing for the root. */
+export const at = (path: string) => ({ search: path ? `?${new URLSearchParams({ in: path })}` : "" });

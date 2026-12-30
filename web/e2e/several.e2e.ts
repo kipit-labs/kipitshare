@@ -59,8 +59,37 @@ test("a folder copied into the library is shared and downloaded whole or file by
   await admin.keyboard.press("Escape");
   await expect(fromRow).toBeHidden();
   await expect(path).toBeHidden();
-  await admin.getByRole("searchbox", { name: "Filter by name" }).fill(`${folder}/day1`);
+  const filter = admin.getByRole("searchbox", { name: "Filter by name" });
+  await filter.fill(`${folder}/day1`);
   await expect(entry("beach.jpg")).toContainText(`${folder}/day1/`);
+  await filter.fill("");
+
+  // as tiles, still so after a reload: folders open, and a tile's menu shares it
+  const views = admin.getByRole("radiogroup", { name: "View" });
+  await views.getByRole("radio", { name: "Grid" }).click();
+  await admin.reload();
+  await expect(views.getByRole("radio", { name: "Grid" })).toBeChecked();
+  const actions = admin.getByRole("button", { name: `Actions for ${folder}`, exact: true });
+  await actions.click();
+  await admin.getByRole("menuitem", { name: "Share" }).click();
+  await expect(fromRow.getByText("2 files · 2 kB")).toBeVisible();
+  await admin.keyboard.press("Escape");
+  await expect(fromRow).toBeHidden();
+  await expect(actions).toBeFocused();
+  await expect(path).toBeHidden();
+  await admin.getByRole("link", { name: folder }).click();
+  await expect(path).toBeVisible();
+  const tile = admin.getByRole("list", { name: "Files" }).getByRole("listitem");
+  await expect(tile).toHaveText(/^TXTnotes300/);
+  await admin.getByRole("list", { name: "Folders" }).getByRole("link", { name: "day1" }).click();
+  await expect(path).toContainText("day1");
+  await expect(tile).toHaveText(/^JPGbeach/);
+  await admin.getByRole("button", { name: `Actions for ${folder}/day1/beach.jpg` }).click();
+  await admin.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(admin.getByRole("alertdialog")).toContainText("beach.jpg");
+  await admin.getByRole("button", { name: "Cancel" }).click();
+  await views.getByRole("radio", { name: "List" }).click();
+  await expect(entry("beach.jpg")).toBeVisible();
   await navTo(admin, "Shares");
   await admin.getByRole("button", { name: "New share" }).click();
   const dialog = admin.getByRole("dialog", { name: "New share" });
