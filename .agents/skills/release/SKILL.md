@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a kipitshare release — bump `VERSION` in a `chore(release): X.Y.Z` PR and merge it (the release workflow tags and publishes the image), then deploy it once there are manifests. Use when the user says "release", "cut a release", "deploy", or invokes /release [version|major|minor|patch].
+description: Cut a kipitshare release — bump `VERSION` in a `chore(release): X.Y.Z` PR and merge it (the release workflow tags and publishes the image). Use when the user says "release", "cut a release", or invokes /release [version|major|minor|patch].
 argument-hint: "[patch|minor|major|X.Y.Z]"
 disable-model-invocation: true
 ---
@@ -44,10 +44,4 @@ tag. Tags are bare semver, no `v` prefix.
    --exit-status`; on failure stop and show `gh run view <id> --log-failed`). Check the image is pullable:
    `docker manifest inspect ghcr.io/kipit-labs/kipitshare:X.Y.Z`.
 
-6. **Deploy.** There are no deployment manifests for kipitshare yet: stop here and report that the deploy waits on
-   them. Once they exist, pin the image as `ghcr.io/kipit-labs/kipitshare:X.Y.Z@<digest>` (from
-   `docker buildx imagetools inspect ghcr.io/kipit-labs/kipitshare:X.Y.Z --format '{{.Manifest.Digest}}'`), never
-   `latest`, and check `/api/health` answers 204 after the rollout.
-
-7. **Report**: version, GitHub release URL, image tag, and the ops commit with the rollout and health check results
-   (or that the deploy waits on the ops manifests).
+6. **Report**: version, GitHub release URL and image tag.
