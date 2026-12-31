@@ -1,4 +1,6 @@
 // The website's demo: the app and its server, both in this tab. Reloading starts it over.
+import { accountsNamespace } from "@kipit-labs/accounts";
+
 import i18n, { isLanguage, languages, setLanguage } from "@/i18n";
 
 import type { Ask, Order } from "./protocol";
@@ -42,6 +44,9 @@ async function start() {
   await Promise.race([control(), new Promise((_, reject) => setTimeout(() => reject(new Error(i18n.t("demo.stuck"))), 10_000))]);
   navigator.serviceWorker.addEventListener("message", (e: MessageEvent<Ask>) => server.postMessage(e.data, [e.ports[0], e.data.body]));
   navigator.serviceWorker.startMessages();
+  // No passkeys: one would stay on the visitor's device once its account is gone.
+  Reflect.deleteProperty(window, "PublicKeyCredential");
+  for (const l of languages) i18n.addResourceBundle(l, accountsNamespace, { passkeys: { unavailable: i18n.getResource(l, "translation", "demo.noPasskey") } }, true, true);
   sendBytes();
   localStorage.removeItem("kipitshare.uploads"); // another visit's: gone with it
   // The demo's own words, where the app's would be wrong.
