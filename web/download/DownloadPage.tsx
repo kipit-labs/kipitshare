@@ -55,7 +55,7 @@ export function DownloadPage() {
   }, [pending]);
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = info ? `${info.name} · kipitshare` : info === null ? `${w.gone} · kipitshare` : "kipitshare";
+    document.title = info ? info.name : info === null ? w.gone : "kipitshare";
   }, [lang, w, info]);
 
   return (

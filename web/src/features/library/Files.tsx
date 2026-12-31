@@ -74,7 +74,7 @@ export function Files({ list, filter, as, bytes }: { list: LibraryFile[]; filter
                       {d.name}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {t("library.folderCount", { count: d.files })} · {bytes(d.size)}
+                      {t("library.folderCount", { count: d.files })}&emsp;{bytes(d.size)}
                     </div>
                   </div>
                 </Link>
@@ -197,10 +197,10 @@ function FileItem({ file: f, where, bytes }: { file: LibraryFile; where?: string
         <FileName name={split(f.path).name} className="font-medium" />
         {where && <Where path={where} />}
         <div className="text-sm text-muted-foreground">
-          {bytes(f.size)} · {t(`library.from.${f.origin}`)}
-          {f.shares > 0 && <> · {t("library.sharesCount", { count: f.shares })}</>}
-          {f.downloads > 0 && <> · {t("shares.nDownloads", { count: f.downloads })}</>}
-          {f.missingAt && <span className="font-semibold text-destructive"> · {t("library.missing")}</span>}
+          {bytes(f.size)}&emsp;{t(`library.from.${f.origin}`)}
+          {f.shares > 0 && <>&emsp;{t("library.sharesCount", { count: f.shares })}</>}
+          {f.downloads > 0 && <>&emsp;{t("shares.nDownloads", { count: f.downloads })}</>}
+          {f.missingAt && <span className="font-semibold text-destructive">&emsp;{t("library.missing")}</span>}
         </div>
       </div>
       <ShareButton file={f} />

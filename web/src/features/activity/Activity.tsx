@@ -111,7 +111,7 @@ function List({ list, now }: { list: ActivityEvent[]; now: Date }) {
           <li key={e.id} className="space-y-1 p-3">
             <Line event={e} />
             <div className="pl-6 text-sm text-muted-foreground">
-              {e.ip && <span className="font-mono">{e.ip} · </span>}
+              {e.ip && <span className="font-mono">{e.ip}&emsp;</span>}
               <When at={e.at} now={now} />
             </div>
           </li>
@@ -131,7 +131,7 @@ function Line({ event: e }: { event: ActivityEvent }) {
       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 wrap-anywhere">
         {t(`activity.events.${e.kind}`, { name, who: e.detail })}
-        {e.kind === "ended" && e.detail && <span className="text-muted-foreground"> · {t(`activity.reason.${e.detail}`)}</span>}
+        {e.kind === "ended" && e.detail && <span className="text-muted-foreground"> ({t(`activity.reason.${e.detail}`)})</span>}
       </span>
     </div>
   );

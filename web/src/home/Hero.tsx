@@ -136,7 +136,7 @@ function Ticket() {
           <span className="min-w-0">
             <span className="block truncate font-semibold">{film.name}</span>
             <span className="text-sm text-soft">
-              {size(film.size)} · {t("home.hero.until", { date: date(film.ends) })}
+              {size(film.size)}&emsp;{t("home.hero.until", { date: date(film.ends) })}
             </span>
           </span>
         </p>

@@ -38,8 +38,8 @@
     "choose": "Choose files",
     "dropTitle": "Drop to upload to the library",
     "dropHint": "Drop files anywhere on this page to upload them, or copy them into /data/library on the volume (as name.part, renamed when done).",
-    "summary_one": "{{count}} file · {{size}}",
-    "summary_other": "{{count}} files · {{size}}",
+    "summary_one": "{{count}} file, {{size}}",
+    "summary_other": "{{count}} files, {{size}}",
     "missingCount_one": "{{count}} missing",
     "missingCount_other": "{{count}} missing",
     "uploading": "Uploading",
@@ -146,10 +146,10 @@
       "missing": "File missing"
     },
     "ended": {
-      "limit": "Ended · limit reached",
-      "expired": "Ended · expired",
-      "revoked": "Ended · revoked",
-      "file_deleted": "Ended · file deleted"
+      "limit": "Ended: limit reached",
+      "expired": "Ended: expired",
+      "revoked": "Ended: revoked",
+      "file_deleted": "Ended: file deleted"
     },
     "downloadsUnlimited_one": "{{count}} download",
     "downloadsUnlimited_other": "{{count}} downloads",
@@ -181,8 +181,8 @@
     "filterFiles": "Filter files",
     "files": "Files",
     "noFiles": "No file matches.",
-    "picked_one": "{{count}} file · {{size}}",
-    "picked_other": "{{count}} files · {{size}}",
+    "picked_one": "{{count}} file, {{size}}",
+    "picked_other": "{{count}} files, {{size}}",
     "nFiles_one": "{{count}} file",
     "nFiles_other": "{{count}} files",
     "recap": {
