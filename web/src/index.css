@@ -20,3 +20,11 @@
   --sidebar-primary: #38bdf8;
   --sidebar-primary-foreground: #0a0a0a;
 }
+
+/* Phones: a toast slides in over the page's header, so taps go through it to the buttons there. No toast has a button
+   of its own. */
+@media (width < 48rem) {
+  [data-sonner-toast] {
+    pointer-events: none;
+  }
+}

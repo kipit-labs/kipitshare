@@ -136,3 +136,26 @@ test("the sidebar shows the version and the user's menu", async ({ page, account
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page).toHaveTitle("kipitshare");
 });
+
+// A failure's toast slides in over the page's header: a tap on a button there must reach the button.
+test("taps go through a toast on phones", async ({ page, account: _, phone }) => {
+  test.skip(!phone, "from md a toast can be hovered to keep it, or swiped away");
+  await page.route("**/api/v1/tokens", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 500, json: {} }) : route.continue()));
+  await page.goto("/tokens");
+  await page.getByRole("button", { name: "New token" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("backup");
+  await page.keyboard.press("Enter");
+  const toast = page.getByRole("region", { name: /^Notifications/ }).getByRole("listitem");
+  await expect(toast).toBeVisible();
+  // An open dialog alone takes the taps.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.locator("body")).not.toHaveCSS("pointer-events", "none");
+  // Its lower edge: on the screen from the start of the slide.
+  const hit = await toast.evaluate((el) => {
+    const { x, width, bottom } = el.getBoundingClientRect();
+    const under = document.elementFromPoint(x + width / 2, bottom - 4);
+    return { onScreen: !!under, toast: el.contains(under) };
+  });
+  expect(hit).toEqual({ onScreen: true, toast: false });
+});
