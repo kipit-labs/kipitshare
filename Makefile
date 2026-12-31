@@ -7,7 +7,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 PLAYWRIGHT_VERSION = $(shell node -p "require('./web/node_modules/@playwright/test/package.json').version")
 DEV_ENV := KIPITSHARE_ADDR=:8080 KIPITSHARE_DATA_DIR=./data KIPITSHARE_LOG_LEVEL=debug KIPITSHARE_APP_URL=http://localhost:5173
 
-.PHONY: all build ui ui-stub dev-api dev-web test cover e2e lint download-size bench-memory docker clean
+.PHONY: all build ui ui-stub dev-api dev-web demo test cover e2e e2e-demo lint download-size bench-memory docker clean
 
 all: build
 
@@ -28,6 +28,21 @@ dev-api: ui-stub
 
 dev-web:
 	cd web && (pnpm dev:download & pnpm dev)
+
+# The website's demo's server, for the browser: web's `pnpm pages` puts it in web/pages/demo.
+demo:
+	mkdir -p web/src/demo/gen
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o web/src/demo/gen/server.wasm ./cmd/kipitshare
+	gzip -9 -n -c web/src/demo/gen/server.wasm > web/src/demo/gen/server.bin
+	rm web/src/demo/gen/server.wasm
+	cp -f "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/src/demo/gen/
+
+# The website as published, its demo opened in WebKit, Chromium and Firefox.
+e2e-demo: build demo
+	cd web && pnpm pages
+	docker run --rm --network host --add-host localhost:::1 --ipc host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI -e E2E_PORT \
+		-v $(CURDIR):$(CURDIR) -w $(CURDIR)/web mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble \
+		node_modules/.bin/playwright test -c playwright.demo.config.ts $(ARGS)
 
 test: ui-stub
 	go test ./...

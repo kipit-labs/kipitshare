@@ -321,6 +321,28 @@
     "share_over": "Un partage révoqué, ou dont les fichiers ont été supprimés, ne peut plus être modifié. Créez-en un nouveau.",
     "share_changed": "Un téléchargement a été compté pendant la modification du partage. Réessayez."
   },
+  "demo": {
+    "banner": "Démo avec des fichiers inventés. Tout reste dans cet onglet ; recharger repart de zéro.",
+    "install": "Installer kipitshare",
+    "starting": "La démo se prépare…",
+    "failed": "La démo n'a pas pu démarrer : {{error}}",
+    "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée.",
+    "open": "Ouvrir le lien comme le destinataire",
+    "openLabel": "Ouvrir le lien de {{name}} comme le destinataire",
+    "recipient": "Ce que voit le destinataire",
+    "recipientDescription": "Dans cette démo, le lien ne marche que dans ce navigateur, tant qu'elle reste ouverte. Sur votre propre serveur, il marche pour tout le monde.",
+    "words": {
+      "library": {
+        "dropHint": "Déposez des fichiers n'importe où sur cette page pour les envoyer. La démo les garde dans la mémoire de cet onglet, jusqu'à 100 Mo environ en tout, et ne les envoie nulle part. Sur votre propre serveur, la limite est le disque."
+      },
+      "tokens": {
+        "scope": "Un jeton donne accès aux fichiers, aux envois, aux partages et à l'état, jamais aux comptes, à l'activité ni aux autres jetons. Dans cette démo, aucun script ne peut s'en servir : le serveur est dans cet onglet."
+      },
+      "errors": {
+        "insufficient_storage": "Trop gros pour cette démo, qui garde environ 100 Mo dans la mémoire de cet onglet. Sur votre propre serveur, la limite est le disque."
+      }
+    }
+  },
   "home": {
     "meta": {
       "title": "kipitshare : envoyez de gros fichiers par un lien",

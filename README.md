@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://kipit-labs.github.io/kipitshare/">Website</a> ·
+  <a href="https://kipit-labs.github.io/kipitshare/demo/">Demo</a> ·
   <a href="#quick-start">Install</a> ·
   <a href="#api">API</a> ·
   <a href="docs/design.md">Design</a>
@@ -189,7 +190,9 @@ and `/healthz`, for the internet; the admin listener serves the rest, the homepa
 exist on the public listener: every path there that isn't a link gives the same 404.
 
 The [website](https://kipit-labs.github.io/kipitshare/) is the homepage without the ways to sign in, published from
-`main` (`web/scripts/pages.mjs`).
+`main` (`web/scripts/pages.mjs`). Its [demo](https://kipit-labs.github.io/kipitshare/demo/) is this same server built for WebAssembly
+(`make demo`), running in the visitor's tab with its database and about 100 MB of files in memory (`web/src/demo`): nothing leaves the
+browser, a link opens in that browser only, and a reload starts it over. `make e2e-demo` checks it.
 
 ## Signing in with kipitid
 

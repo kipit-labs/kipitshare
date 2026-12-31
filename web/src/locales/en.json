@@ -303,6 +303,28 @@
     "share_over": "A revoked share, or one whose files were deleted, can't be changed. Make a new one.",
     "share_changed": "A download was counted while you were changing the share. Try again."
   },
+  "demo": {
+    "banner": "Demo with made-up files. It all runs in this tab, and reloading starts it over.",
+    "install": "Install kipitshare",
+    "starting": "Getting the demo ready…",
+    "failed": "The demo couldn't start: {{error}}",
+    "unsupported": "this browser window doesn't allow service workers. Try outside private browsing.",
+    "open": "Open the link as the recipient",
+    "openLabel": "Open the link of {{name}} as the recipient",
+    "recipient": "What the recipient sees",
+    "recipientDescription": "In this demo the link works only in this browser, while the demo stays open. On your own server, it works for anyone.",
+    "words": {
+      "library": {
+        "dropHint": "Drop files anywhere on this page to upload them. The demo keeps them in this tab's memory, up to about 100 MB in all, and sends them nowhere. On your own server, the limit is the disk."
+      },
+      "tokens": {
+        "scope": "A token reaches the files, the uploads, the shares and the status, never the accounts, the activity or other tokens. In this demo no script can use one: the server is inside this tab."
+      },
+      "errors": {
+        "insufficient_storage": "Too big for this demo, which holds about 100 MB in this tab's memory. On your own server, the limit is the disk."
+      }
+    }
+  },
   "home": {
     "meta": {
       "title": "kipitshare: send big files as a link",

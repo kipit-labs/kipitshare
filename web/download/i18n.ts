@@ -69,6 +69,18 @@ export const words = {
   },
 } as const;
 
+/** What the website's demo adds. */
+export const demoWords = {
+  en: {
+    note: "This is a demo: the link works only in the browser that made it, while the demo stays open. On your own server, it works for anyone you send it to.",
+    open: "Open the demo",
+  },
+  fr: {
+    note: "C'est une démo : le lien ne marche que dans le navigateur qui l'a créé, tant que la démo reste ouverte. Sur votre propre serveur, il marche pour tous ceux à qui vous l'envoyez.",
+    open: "Ouvrir la démo",
+  },
+} as const;
+
 export type Lang = keyof typeof words;
 
 export const langs = Object.keys(words) as Lang[];

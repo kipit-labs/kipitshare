@@ -44,8 +44,14 @@ import (
 // version is set at build time (-ldflags "-X main.version=...").
 var version = "dev"
 
+// demo, in the browser's build, takes the place of serve (demo_js.go).
+var demo func() error
+
 func main() {
 	run := serve
+	if demo != nil {
+		run = demo
+	}
 	if len(os.Args) > 1 && os.Args[1] == "leave-kipitid" {
 		run = func() error { return leaveCmd(os.Args[2:]) }
 	}

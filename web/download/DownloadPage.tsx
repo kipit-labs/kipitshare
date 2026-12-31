@@ -4,6 +4,8 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { buttonVariants } from "@kipit-labs/kipitidy/button";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 
+import { save } from "../src/demo/save";
+import { DemoNote } from "./DemoNote";
 import { browserLang, langs, size, words, type Lang } from "./i18n";
 
 const names: Record<Lang, string> = { en: "English", fr: "Français" };
@@ -24,14 +26,18 @@ type Info = {
 
 type Problem = "wrong" | "tooMany" | "busy" | "failed";
 
-// The share's id is the link's last segment: /d/{id}.
-const id = location.pathname.split("/")[2] ?? "";
-const base = `/d/${encodeURIComponent(id)}`;
+// The share's id follows the page's own folder, /d/ or the demo's: /d/{id}.
+const id = location.pathname.slice(import.meta.env.BASE_URL.length).split("/")[0];
+const base = `${import.meta.env.BASE_URL}${encodeURIComponent(id)}`;
+/** The demo shows its page in the language its visitor picked. */
+const demoLang = import.meta.env.MODE === "demo" ? [localStorage.getItem("lang") ?? ""] : [];
+/** Goes to the file, an attachment: the page stays. The demo's needs the page's help. */
+const take = (url: string) => (import.meta.env.MODE === "demo" ? void save(url) : location.assign(url));
 
 /** The page a share's link opens: the share's card, its password, the download; or, for anything the server won't
  * serve (unknown, ended, locked, missing alike), the one page saying the link doesn't work. */
 export function DownloadPage() {
-  const [lang, setLang] = useState<Lang>(() => browserLang(navigator.languages ?? [navigator.language]));
+  const [lang, setLang] = useState<Lang>(() => browserLang([...demoLang, ...(navigator.languages ?? [navigator.language])]));
   const w = words[lang];
   const [info, setInfo] = useState<Info | null>();
   const load = () =>
@@ -77,6 +83,7 @@ export function DownloadPage() {
           info && <Card info={info} lang={lang} onGone={() => setInfo(null)} onUnlocked={info.count > 1 ? load : refresh} />
         )}
       </main>
+      {import.meta.env.MODE === "demo" && <DemoNote lang={lang} gone={info === null} />}
       <nav aria-label={w.language} className="flex justify-center gap-4 text-sm">
         {langs.map((l) => (
           <button
@@ -132,7 +139,7 @@ function Card({ info, lang, onGone, onUnlocked }: { info: Info; lang: Lang; onGo
       if (many) return void (await onUnlocked()); // the list of files, to take all or one
       setUnlocked(true);
       await onUnlocked(); // before the download: a page going to a file drops its requests
-      location.assign(`${base}/file`); // an attachment: the page stays
+      take(`${base}/file`);
     } catch {
       setProblem("failed");
     } finally {
