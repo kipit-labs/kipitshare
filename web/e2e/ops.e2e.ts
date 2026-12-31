@@ -7,7 +7,7 @@ const item = (page: Page, phone: boolean, text: string | RegExp) => page.getByRo
 
 // The admin makes a token for a script: it is shown once; the script uploads with it but can't reach the tokens; the
 // list shows it used; revoked, it is refused.
-test("an API token is shown once, works for a script, and is revoked", async ({ admin, baseURL, phone }, info) => {
+test("an API token is shown once, works for a script, and is revoked", async ({ admin, baseURL }, info) => {
   const name = `converter-${info.project.name}-${info.repeatEachIndex}-${Date.now()}`;
   await admin.goto("/");
   await navTo(admin, "API tokens");
@@ -19,7 +19,8 @@ test("an API token is shown once, works for a script, and is revoked", async ({ 
   const secret = (await made.getByText(/^ks_[\w-]{43}$/).textContent())!;
   await made.getByRole("button", { name: "Done" }).click();
   await expect(made).toBeHidden();
-  await expect(item(admin, phone, name)).toContainText("Never");
+  const token = admin.getByRole("listitem").filter({ hasText: name });
+  await expect(token).toContainText("Never");
   await expect(admin.getByText(secret)).toHaveCount(0);
 
   const bot = await request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${secret}` } });
@@ -28,11 +29,12 @@ test("an API token is shown once, works for a script, and is revoked", async ({ 
   expect(refused.status()).toBe(403);
   expect((await refused.json()).code).toBe("token_forbidden");
   await admin.reload();
-  await expect(item(admin, phone, name)).not.toContainText("Never");
+  await expect(token).toContainText("Last used: ");
+  await expect(token).not.toContainText("Never");
 
-  await item(admin, phone, name).getByRole("button", { name: `Revoke ${name}` }).click();
+  await token.getByRole("button", { name: `Revoke ${name}` }).click();
   await admin.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
-  await expect(item(admin, phone, name)).toBeHidden();
+  await expect(token).toBeHidden();
   expect((await bot.get("/api/v1/files")).status()).toBe(401);
   await bot.dispose();
 });

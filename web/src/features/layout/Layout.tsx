@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useErrorToast, useSignOut } from "@kipit-labs/accounts";
-import { Activity, HardDrive, KeyRound, Library, LogOut, Settings, Share2, ShieldCheck, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { Activity, HardDrive, KeyRound, Library, LogOut, ScrollText, Share2, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { AppShell, type AppShellGroup } from "@kipit-labs/kipitidy/app-shell";
@@ -17,27 +16,28 @@ import { DemoBanner } from "@/demo/DemoBanner";
 import { api, isAdmin, pictureOf, type Status } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 
-/** Each nav entry with the paths that are its pages; a path matches itself and what is under it. */
-const groups = [
+/** A nav entry; `tab: false` ones are under More on phones. */
+type Item = { href: string; icon: LucideIcon; label: string; tab?: boolean };
+
+/** The nav: the everyday pages, then what sets the app up and the admin's pages, each group folding under its label. */
+const groups: { label?: string; admin?: boolean; items: Item[] }[] = [
   {
     items: [
-      { href: "/", icon: Library, label: "nav.library", paths: ["/"] },
-      { href: "/shares", icon: Share2, label: "nav.shares", paths: ["/shares"] },
-      { href: "/activity", icon: Activity, label: "nav.activity", paths: ["/activity"] },
-      { href: "/tokens", icon: KeyRound, label: "nav.tokens", paths: ["/tokens"], tab: false },
+      { href: "/", icon: Library, label: "nav.library" },
+      { href: "/shares", icon: Share2, label: "nav.shares" },
+      { href: "/activity", icon: Activity, label: "nav.activity" },
     ],
   },
+  { label: "nav.settings", items: [{ href: "/tokens", icon: KeyRound, label: "nav.tokens", tab: false }] },
   {
-    label: "nav.accounts",
+    label: "nav.admin",
+    admin: true,
     items: [
-      { href: "/settings", icon: Settings, label: "nav.settings", paths: ["/settings"], tab: false },
-      { href: "/admin", icon: ShieldCheck, label: "nav.admin", paths: ["/admin"], tab: false },
+      { href: "/admin", icon: ShieldCheck, label: "nav.people", tab: false },
+      { href: "/admin/audit", icon: ScrollText, label: "nav.audit", tab: false },
     ],
   },
 ];
-
-const under = (path: string, paths: string[]) =>
-  paths.some((p) => path === p || (p !== "/" && path.startsWith(p + "/")));
 
 /**
  * The signed-in admin app: an icon rail from md, a full sidebar from lg, a bottom tab bar on phones (Library, Shares,
@@ -49,20 +49,20 @@ export function Layout() {
   const me = useMe();
   const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 15_000 });
   const locked = status.data?.lockedShares ?? 0;
-  const nav: AppShellGroup[] = groups.map((g) => ({
-    label: g.label && t(g.label),
-    items: g.items
-      .filter((i) => i.href !== "/admin" || isAdmin(me))
-      .map(({ paths, label, ...i }) => ({
+  const nav: AppShellGroup[] = groups
+    .filter((g) => !g.admin || isAdmin(me))
+    .map((g) => ({
+      ...(g.label && { label: t(g.label), fold: true }),
+      items: g.items.map(({ label, ...i }) => ({
         ...i,
         label: t(label),
         current: path === i.href,
-        active: under(path, paths),
         ...(i.href === "/shares" && locked > 0 && { badge: locked, badgeLabel: t("nav.locked", { count: locked }) }),
       })),
-  }));
-  const item = groups.flatMap((g) => g.items).find((i) => under(path, i.paths));
-  usePageTitle(item ? t(item.label) : "");
+    }));
+  // The account is under the person's name.
+  const title = path === "/settings" ? "nav.account" : groups.flatMap((g) => g.items).find((i) => i.href === path)?.label;
+  usePageTitle(title ? t(title) : "");
   usePageFocus(path);
   return (
     <AppShell
@@ -88,11 +88,11 @@ export function Layout() {
       }
     >
       {import.meta.env.MODE === "demo" && <DemoBanner />}
-      <div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 lg:px-8">
+      <div className="flex-1">
         <Outlet />
-        {/* a page or a library folder opens at its top; back, forward and a reload return to where it was */}
-        <ScrollRestoration />
       </div>
+      {/* a page or a library folder opens at its top; back, forward and a reload return to where it was */}
+      <ScrollRestoration />
     </AppShell>
   );
 }
@@ -128,7 +128,7 @@ function UserMenu() {
       <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
         <Link to="/settings">
           <UserRound aria-hidden />
-          {t("nav.userAccount")}
+          {t("nav.account")}
         </Link>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -138,9 +138,4 @@ function UserMenu() {
       </DropdownMenuItem>
     </SidebarUser>
   );
-}
-
-/** A page's content; kept so the account and admin pages sit as the others do. */
-export function Page({ children }: { children: ReactNode }) {
-  return <div className="space-y-6">{children}</div>;
 }

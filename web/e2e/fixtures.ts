@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { test as base, expect, request, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, request, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import { totp } from "./totp";
 
@@ -122,23 +122,42 @@ export const homepageSignIn = (page: Page) => page.getByRole("navigation", { nam
 /** The app's nav landmark: the sidebar from 768px, the tab bar below. */
 export const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main", exact: true });
 
+/** Opens the nav's folded groups. */
+export async function unfold(nav: Locator) {
+  // Only the groups: the user's menu is a closed button too.
+  const folded = nav.getByRole("button", { name: /^(Settings|Admin)$/, expanded: false });
+  while (await folded.count()) await folded.first().click();
+}
+
 /** Opens a page from the nav: its tab, or on phones the More sheet for the pages without one. True through the sheet. */
 export async function navTo(page: Page, name: string): Promise<boolean> {
   // The nav first: isVisible doesn't wait, and a page still loading has none yet.
   await expect(mainNav(page).getByRole("link", { name: "Library", exact: true })).toBeVisible();
+  await unfold(mainNav(page));
   const link = mainNav(page).getByRole("link", { name, exact: true });
   if (await link.isVisible()) {
     await link.click();
     return false;
   }
   await mainNav(page).getByRole("button", { name: "More" }).click();
+  await unfold(page.getByRole("dialog"));
   await page.getByRole("dialog").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   return true;
 }
 
-/** Opens the account page from the nav. */
+/** Opens the account page from the menu under the person's name, on phones in the More sheet. */
 export async function openSettings(page: Page) {
-  await navTo(page, "Account");
+  await expect(mainNav(page).getByRole("link", { name: "Library", exact: true })).toBeVisible();
+  const more = mainNav(page).getByRole("button", { name: "More" });
+  if (await more.isVisible()) await more.click();
+  await page.getByRole("button", { name: /, account menu$/ }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+}
+
+/** Picks what a share's menu offers, in its row or card. */
+export async function shareMenu(item: Locator, name: string, action: string) {
+  await item.getByRole("button", { name: `Actions for ${name}` }).click();
+  await item.page().getByRole("menuitem", { name: action, exact: true }).click();
 }

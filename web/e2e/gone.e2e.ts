@@ -18,7 +18,7 @@ test("deleting an account says what stays, and signs out", async ({ page, accoun
 
 test("an admin removing someone reads what stays", async ({ admin, account }) => {
   await admin.goto("/");
-  await navTo(admin, "Members and invites");
+  await navTo(admin, "People");
   await admin.getByRole("searchbox", { name: "Search by name or email" }).fill(account.email);
   await admin.getByRole("button", { name: `Actions for ${account.name}` }).filter({ visible: true }).click();
   await admin.getByRole("menuitem", { name: "Delete account" }).click();

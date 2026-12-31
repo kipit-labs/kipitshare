@@ -9,14 +9,13 @@ import {
   ResponsiveSheetDescription,
   ResponsiveSheetHeader,
   ResponsiveSheetTitle,
-  ResponsiveSheetTrigger,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 
 import type { Share } from "@/lib/api";
 import { dateTime, duration, relative } from "@/lib/when";
 
 /** What a share's recipients did with it: visits, downloads, what it sent and how fast, and each file's downloads. */
-export function RecapDialog({ share: s, now, trigger }: { share: Share; now: Date; trigger: ReactNode }) {
+export function RecapDialog({ share: s, now, open, onOpenChange }: { share: Share; now: Date; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const r = s.recap;
@@ -38,8 +37,7 @@ export function RecapDialog({ share: s, now, trigger }: { share: Share; now: Dat
     ],
   ];
   return (
-    <ResponsiveSheet>
-      <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       <ResponsiveSheetContent className="max-h-[90svh]">
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t("shares.recap.title", { name: s.name })}</ResponsiveSheetTitle>

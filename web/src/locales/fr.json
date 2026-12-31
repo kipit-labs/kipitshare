@@ -8,7 +8,6 @@
   },
   "nav": {
     "user": "{{name}}, menu du compte",
-    "userAccount": "Compte",
     "signOut": "Se déconnecter",
     "main": "Principal",
     "skip": "Aller au contenu",
@@ -17,12 +16,21 @@
     "shares": "Partages",
     "activity": "Activité",
     "tokens": "Jetons d'API",
-    "accounts": "Comptes",
-    "settings": "Compte",
-    "admin": "Membres et invitations",
+    "settings": "Réglages",
+    "admin": "Admin",
     "locked_one": "{{count}} verrouillé",
     "locked_many": "{{count}} verrouillés",
-    "locked_other": "{{count}} verrouillés"
+    "locked_other": "{{count}} verrouillés",
+    "account": "Compte",
+    "people": "Personnes",
+    "audit": "Journal d'audit",
+    "sidebar": "Afficher ou masquer la barre latérale"
+  },
+  "theme": {
+    "theme": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
   },
   "library": {
     "view": "Affichage",
@@ -32,7 +40,6 @@
     "files": "Fichiers",
     "actionsFor": "Actions pour {{name}}",
     "title": "Bibliothèque",
-    "description": "Les fichiers à partager : envoyés ici, ou copiés dans /data/library sur le volume.",
     "empty": "Aucun fichier pour l'instant",
     "emptyDescription": "Les fichiers envoyés et déposés apparaîtront ici.",
     "upload": "Envoyer",
@@ -95,8 +102,6 @@
   },
   "shares": {
     "title": "Partages",
-    "description": "Chaque partage est un lien vers un ou plusieurs fichiers, avec son mot de passe, ses téléchargements et sa date de fin.",
-    "empty": "Aucun partage pour l'instant",
     "emptyDescription": "Partagez un fichier de la bibliothèque pour envoyer un lien.",
     "new": "Nouveau partage",
     "newDescription": "Un lien vers un ou plusieurs fichiers, avec son mot de passe, ses téléchargements et sa date de fin.",
@@ -123,7 +128,7 @@
     "create": "Créer le partage",
     "createFailed": "Impossible de créer le partage",
     "created": "Partage créé",
-    "createdDescription": "Envoyez le lien et le mot de passe, idéalement dans deux messages. Le bouton clé de sa ligne les réaffiche tant que le partage est actif.",
+    "createdDescription": "Envoyez le lien et le mot de passe, idéalement dans deux messages. Le menu du partage les réaffiche tant que le partage est actif.",
     "createdNoPassword": "Toute personne ayant le lien peut télécharger le fichier.",
     "link": "Lien",
     "copyLink": "Copier le lien de {{name}}",
@@ -183,7 +188,7 @@
     "fileKept": "Gardé",
     "lockedOne": "« {{name}} » est verrouillé après trop de mots de passe erronés : son lien ne fonctionne plus. Révoquez-le et créez un nouveau partage si le fichier est encore attendu.",
     "againDescription": "Envoyez le lien et le mot de passe, idéalement dans deux messages.",
-    "showPassword": "Afficher le lien et le mot de passe de {{name}}",
+    "showPassword": "Afficher le mot de passe",
     "what": "Que partager",
     "pickFiles": "Des fichiers",
     "pickFolder": "Un dossier",
@@ -199,7 +204,7 @@
     "nFiles_many": "{{count}} fichiers",
     "nFiles_other": "{{count}} fichiers",
     "recap": {
-      "open": "Bilan de {{name}}",
+      "menu": "Bilan",
       "title": "{{name}} : bilan",
       "description": "Ce que ses destinataires en ont fait. Un téléchargement compte une fois que le destinataire a reçu tout le fichier.",
       "visits": "Visites",
@@ -216,7 +221,7 @@
       "files": "Fichiers"
     },
     "edit": {
-      "open": "Modifier {{name}}",
+      "menu": "Modifier",
       "title": "Modifier {{name}}",
       "description": "Son lien ne change pas. Ce que vous laissez tel quel garde sa valeur.",
       "reopen": "Ce partage est terminé. Autorisez plus de téléchargements ou donnez-lui une nouvelle fin pour rouvrir son lien.",
@@ -233,11 +238,12 @@
       "inDays_many": "Dans {{count}} de jours",
       "inDays_other": "Dans {{count}} jours",
       "save": "Enregistrer"
-    }
+    },
+    "copy": "Copier le lien",
+    "actionsFor": "Actions pour {{name}}"
   },
   "activity": {
     "title": "Activité",
-    "description": "Téléchargements, partages terminés, mauvais mots de passe, fichiers qui arrivent et qui partent.",
     "empty": "Rien pour l'instant",
     "emptyDescription": "Ce qui arrive aux fichiers et aux partages sera listé ici.",
     "event": "Événement",
@@ -267,7 +273,6 @@
   },
   "tokens": {
     "title": "Jetons d'API",
-    "description": "Les jetons permettent à des scripts d'envoyer des fichiers et de créer des partages, sans accès aux comptes.",
     "empty": "Aucun jeton pour l'instant",
     "emptyDescription": "Créez-en un pour un script qui envoie des fichiers ou crée des partages.",
     "new": "Nouveau jeton",
@@ -279,7 +284,6 @@
     "made": "Jeton créé",
     "madeDescription": "Copiez-le maintenant : il n'est affiché qu'une fois. Les scripts l'envoient en Authorization: Bearer <jeton>.",
     "copy": "Copier le jeton",
-    "createdBy": "Créé par",
     "created": "Créé",
     "lastUsed": "Dernière utilisation",
     "never": "Jamais",

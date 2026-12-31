@@ -7,9 +7,10 @@ import { FileDropOverlay, FilePicker, formatBytes } from "@kipit-labs/kipitidy/f
 import { FileViewSwitch, useFileView } from "@kipit-labs/kipitidy/file-view";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Loading } from "@kipit-labs/kipitidy/loading";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 import { UploadRow } from "@kipit-labs/kipitidy/upload-row";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
@@ -30,49 +31,45 @@ export function LibraryPage() {
 
   const list = files.data ?? [];
   const missing = list.filter((f) => f.missingAt).length;
-  const summary = files.data
-    ? [
-        t("library.summary", { count: list.length, size: bytes(list.reduce((n, f) => n + f.size, 0)) }),
-        ...(missing ? [t("library.missingCount", { count: missing })] : []),
-      ].join("\u2003")
-    : t("library.description");
+  const summary = [
+    t("library.summary", { count: list.length, size: bytes(list.reduce((n, f) => n + f.size, 0)) }),
+    ...(missing ? [t("library.missingCount", { count: missing })] : []),
+  ].join("\u2003");
 
   return (
     <FileDropOverlay page onFiles={uploads.pick} title={t("library.dropTitle")}>
-      <div className="space-y-6">
-        <PageHeader
-          title={t("library.title")}
-          description={summary}
-          actions={
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              {list.length > 0 && (
-                <FileViewSwitch
-                  size="lg"
-                  view={view}
-                  onViewChange={setView}
-                  labels={{ view: t("library.view"), grid: t("library.viewGrid"), list: t("library.viewList") }}
-                  className="shrink-0"
-                />
-              )}
-              {list.length > 0 && (
-                <FloatingInput
-                  type="search"
-                  size="sm"
-                  label={t("library.filter")}
-                  icon={<Search />}
-                  className="min-w-0 flex-1 sm:w-64 sm:flex-none"
-                  inputClassName="[&::-webkit-search-cancel-button]:appearance-none"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                />
-              )}
-              <Button size="lg" onClick={pickFile}>
-                <Upload />
-                {t("library.upload")}
-              </Button>
-            </div>
-          }
-        />
+      <TopBar
+        crumbs={[{ label: t("library.title") }]}
+        actions={
+          <Button onClick={pickFile}>
+            <Upload />
+            {t("library.upload")}
+          </Button>
+        }
+      />
+      <PageBody>
+        {list.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <FileViewSwitch
+              size="lg"
+              view={view}
+              onViewChange={setView}
+              labels={{ view: t("library.view"), grid: t("library.viewGrid"), list: t("library.viewList") }}
+              className="shrink-0"
+            />
+            <FloatingInput
+              type="search"
+              size="sm"
+              label={t("library.filter")}
+              icon={<Search />}
+              className="min-w-0 flex-1 sm:w-64 sm:flex-none"
+              inputClassName="[&::-webkit-search-cancel-button]:appearance-none"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            <p className="text-sm text-muted-foreground tabular-nums max-sm:w-full sm:ml-auto">{summary}</p>
+          </div>
+        )}
         <input
           ref={input}
           type="file"
@@ -120,7 +117,7 @@ export function LibraryPage() {
           <Upload className="size-5 shrink-0" aria-hidden />
           {t("library.dropHint")}
         </p>
-      </div>
+      </PageBody>
     </FileDropOverlay>
   );
 }

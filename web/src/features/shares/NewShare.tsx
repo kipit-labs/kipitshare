@@ -313,10 +313,9 @@ function ShareForm({
   );
 }
 
-/** The link and the password of a share on, shown again to its creator or an admin, opened by trigger. */
-export function SentDialog({ share, trigger }: { share: Share; trigger: ReactNode }) {
+/** The link and the password of a share on, shown again to its creator or an admin, opened from its menu. */
+export function SentDialog({ share, open, onOpenChange }: { share: Share; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   // gcTime 0: the password leaves memory with the dialog.
   const password = useQuery({
     queryKey: ["sharePassword", share.id],
@@ -326,11 +325,10 @@ export function SentDialog({ share, trigger }: { share: Share; trigger: ReactNod
     staleTime: Infinity,
   });
   return (
-    <ResponsiveSheet open={open} onOpenChange={setOpen}>
-      <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       <ResponsiveSheetContent className="max-h-[90svh]">
         {password.data ? (
-          <Created share={share} password={password.data.password} again onDone={() => setOpen(false)} />
+          <Created share={share} password={password.data.password} again onDone={() => onOpenChange(false)} />
         ) : (
           <>
             <ResponsiveSheetHeader>

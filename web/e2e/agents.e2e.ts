@@ -98,6 +98,7 @@ test("an agent makes a share whose password only its person sees, in French", as
 
   await page.goto("/shares");
   const row = page.getByRole(phone ? "listitem" : "row").filter({ hasText: name });
-  await row.getByRole("button", { name: /^Afficher le lien et le mot de passe/ }).click();
+  await row.getByRole("button", { name: /^Actions pour/ }).click();
+  await page.getByRole("menuitem", { name: "Afficher le mot de passe" }).click();
   await expect(page.getByRole("dialog").getByText(/^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$/)).toBeVisible();
 });

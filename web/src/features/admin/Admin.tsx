@@ -4,9 +4,9 @@ import { AdminGate, AuditLog } from "@kipit-labs/accounts";
 import { isAdmin } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 
-export { Invites as AdminInvites, Members as AdminMembers } from "@kipit-labs/accounts";
+export { Members as AdminMembers } from "@kipit-labs/accounts";
 
-/** The admin's pages: people, invites and the audit log. They need a second factor, passed within the last minutes, but
+/** The admin's pages: people, with the invites, and the audit log. They need a second factor, passed within the last minutes, but
  * where the server lets go of it. */
 export function AdminLayout() {
   const me = useMe();

@@ -83,7 +83,7 @@ Put it behind your reverse proxy with an `https` `KIPITSHARE_APP_URL`, or let it
 | `KIPITSHARE_REGISTRATION_ENABLED` | `false` | Lets anyone sign up; otherwise accounts join by invite |
 | `KIPITSHARE_SECRET_KEY` | | Seals authenticator app keys; without it, only passkeys serve as a second factor (admins need one, unless `KIPITSHARE_ADMIN_MFA=false`) |
 | `KIPITSHARE_ADMIN_MFA` | `true` | `false` lets admins without a second factor use the admin pages; one who has a second factor still passes it. Logged at start. Weaker: the password of an admin without one is then all an attacker needs |
-| `KIPITSHARE_AUDIT_RETENTION_DAYS` | `365` | How many days the audit log (*Members and invites* › *Audit log*) is kept; older events are deleted for good, once a day, but each account's last sign-in. `0` keeps it for ever |
+| `KIPITSHARE_AUDIT_RETENTION_DAYS` | `365` | How many days the audit log (*Admin* › *Audit log*) is kept; older events are deleted for good, once a day, but each account's last sign-in. `0` keeps it for ever |
 | `KIPITSHARE_COOKIE_SECURE` | `true` with an https app URL | Secure session cookies and HSTS |
 | `KIPITSHARE_REAL_IP_HEADER` | | The header a proxy puts the client's address in (e.g. `CF-Connecting-IP`) |
 | `KIPITSHARE_TRUSTED_PROXIES` | | The proxies (CIDRs or addresses, comma-separated) whose header is believed |
