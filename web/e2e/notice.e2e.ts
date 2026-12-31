@@ -1,7 +1,7 @@
 import type { Browser, Page } from "@playwright/test";
 
 import { MAIL_APP } from "../playwright.config";
-import { adminAPI, expect, home, navTo, offline, test, watch } from "./fixtures";
+import { adminAPI, expect, home, navTo, offline, shareMenu, test, watch } from "./fixtures";
 import { address, linkMailedTo, mailTo, signUp } from "./mailbox";
 
 const NOTIFY = "Email me when a download finishes";
@@ -55,13 +55,13 @@ test("the owner is emailed when a download finishes", async ({ page, browser, ph
   expect(mail).not.toContain(new URL(link).pathname);
 
   await navTo(page, "Shares");
-  await item(page, phone, name).getByRole("button", { name: `Edit ${name}` }).click();
+  await shareMenu(item(page, phone, name), name, "Edit");
   const edit = page.getByRole("dialog", { name: `Edit ${name}` });
   await expect(edit.getByRole("checkbox", { name: NOTIFY })).toBeChecked();
   await edit.getByRole("checkbox", { name: NOTIFY }).click();
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
-  await item(page, phone, name).getByRole("button", { name: `Edit ${name}` }).click();
+  await shareMenu(item(page, phone, name), name, "Edit");
   await expect(edit.getByRole("checkbox", { name: NOTIFY })).not.toBeChecked();
 });
 

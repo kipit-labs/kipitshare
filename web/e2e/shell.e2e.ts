@@ -1,4 +1,4 @@
-import { adminAPI, expect, home, mainNav, navTo, test } from "./fixtures";
+import { adminAPI, expect, home, mainNav, navTo, openSettings, test, unfold } from "./fixtures";
 
 // From 768px a sidebar (icons only until 1024px); on phones a tab bar with Library, Shares and Activity, the other
 // pages under More. Each page names the tab and takes the focus to its heading.
@@ -11,22 +11,21 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
     await expect(tabs).toHaveText(["Library", "Shares", "Activity"]);
     await expect(mainNav(page).getByRole("button", { name: "More" })).toBeVisible();
   } else {
-    await expect(tabs).toHaveText(["Library", "Shares", "Activity", "API tokens", "Account"]);
+    // What sets the app up is folded, until opened.
+    await expect(tabs).toHaveText(["Library", "Shares", "Activity"]);
+    await unfold(mainNav(page));
+    await expect(tabs).toHaveText(["Library", "Shares", "Activity", "API tokens"]);
   }
 
-  for (const [name, heading, empty] of [
-    ["Shares", "Shares", "Each share is a link to one file"], // shares are the instance's: other tests' show here
-    ["Activity", "Activity", "Downloads, shares ending"], // the activity and the tokens are the instance's too
-    ["API tokens", "API tokens", "Tokens let scripts upload files"],
-  ]) {
+  for (const name of ["Shares", "Activity", "API tokens"]) {
     await navTo(page, name);
-    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeFocused();
-    await expect(page.getByText(empty)).toBeVisible();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeFocused();
     await expect(page).toHaveTitle(`${name}`);
     if (!phone) await expect(mainNav(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
   }
-  await navTo(page, "Account");
+  await openSettings(page);
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("Account");
   await navTo(page, "Library");
   await expect(home(page)).toBeFocused();
 });
@@ -92,13 +91,14 @@ test("a page opens at its top and back returns to where it was", async ({ page, 
 // The admin's pages are behind a check of the second factor: the focus waits for their heading.
 test("the admin's page takes the focus and names the tab", async ({ admin }) => {
   await admin.goto("/");
-  await navTo(admin, "Members and invites");
+  await navTo(admin, "People");
   await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeFocused();
-  await expect(admin).toHaveTitle("Members and invites");
-  await admin.getByRole("link", { name: "Invite someone" }).click();
-  await expect(admin).toHaveURL("/admin/invites");
-  await expect(admin.getByRole("heading", { name: "People" })).toBeHidden();
-  await expect(admin.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(admin).toHaveTitle("People");
+  await navTo(admin, "Audit log");
+  await expect(admin.getByRole("heading", { name: "Audit log", level: 1 })).toBeFocused();
+  await expect(admin).toHaveTitle("Audit log");
+  await admin.goto("/admin/invites"); // a page of its own once
+  await expect(admin).toHaveURL("/admin");
 });
 
 // Nothing pushes a page wider than the screen: no sideways scrolling.
@@ -122,6 +122,17 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Partages", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Partages", level: 1 })).toBeFocused();
   await expect(page).toHaveTitle("Partages");
+});
+
+// The theme is the device's until one is picked on the account page, and stays picked.
+test("the theme picked on the account page stays", async ({ page, account: _ }) => {
+  await page.goto("/settings");
+  await expect(page.locator("html")).toHaveClass(/light/);
+  await page.getByRole("group", { name: "Theme" }).getByRole("radio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Theme" }).getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.locator("html")).toHaveClass(/dark/);
 });
 
 // The sidebar, on phones the More panel, says which release runs and who is signed in, whose menu signs out.

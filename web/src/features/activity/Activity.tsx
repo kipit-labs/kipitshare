@@ -17,9 +17,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { Loading } from "@kipit-labs/kipitidy/loading";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { api, type ActivityEvent, type EventKind } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { When } from "@/lib/ago";
@@ -53,30 +54,32 @@ export function ActivityPage() {
   });
   const list = events.data?.pages.flat() ?? [];
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("activity.title")} description={t("activity.description")} />
-      {events.isPending ? (
-        <Loading />
-      ) : events.isError ? (
-        <div className="space-y-2">
-          <p>{errorMessage(events.error)}</p>
-          <Button variant="outline" onClick={() => events.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      ) : list.length === 0 ? (
-        <EmptyState icon={ActivityIcon} title={t("activity.empty")} description={t("activity.emptyDescription")} />
-      ) : (
-        <>
-          <List list={list} now={new Date(events.dataUpdatedAt)} />
-          {events.hasNextPage && (
-            <Button variant="outline" loading={events.isFetchingNextPage} onClick={() => events.fetchNextPage()}>
-              {t("activity.older")}
+    <>
+      <TopBar crumbs={[{ label: t("activity.title") }]} />
+      <PageBody>
+        {events.isPending ? (
+          <Loading />
+        ) : events.isError ? (
+          <div className="space-y-2">
+            <p>{errorMessage(events.error)}</p>
+            <Button variant="outline" onClick={() => events.refetch()}>
+              {t("common.retry")}
             </Button>
-          )}
-        </>
-      )}
-    </div>
+          </div>
+        ) : list.length === 0 ? (
+          <EmptyState icon={ActivityIcon} title={t("activity.empty")} description={t("activity.emptyDescription")} />
+        ) : (
+          <>
+            <List list={list} now={new Date(events.dataUpdatedAt)} />
+            {events.hasNextPage && (
+              <Button variant="outline" loading={events.isFetchingNextPage} onClick={() => events.fetchNextPage()}>
+                {t("activity.older")}
+              </Button>
+            )}
+          </>
+        )}
+      </PageBody>
+    </>
   );
 }
 
@@ -84,29 +87,31 @@ function List({ list, now }: { list: ActivityEvent[]; now: Date }) {
   const { t } = useTranslation();
   return (
     <>
-      <Table className="hidden lg:table">
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("activity.event")}</TableHead>
-            <TableHead>{t("activity.ip")}</TableHead>
-            <TableHead className="text-right">{t("activity.when")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.map((e) => (
-            <TableRow key={e.id}>
-              <TableCell className="w-full whitespace-normal">
-                <Line event={e} />
-              </TableCell>
-              <TableCell className="font-mono text-sm text-muted-foreground">{e.ip}</TableCell>
-              <TableCell className="text-right text-muted-foreground">
-                <When at={e.at} now={now} />
-              </TableCell>
+      <div className="hidden overflow-hidden rounded-xl border bg-card lg:block">
+        <Table>
+          <TableHeader className="bg-muted/40">
+            <TableRow>
+              <TableHead className="pl-4">{t("activity.event")}</TableHead>
+              <TableHead>{t("activity.ip")}</TableHead>
+              <TableHead className="pr-4 text-right">{t("activity.when")}</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <ul className="divide-y rounded-lg border lg:hidden" aria-label={t("activity.title")}>
+          </TableHeader>
+          <TableBody>
+            {list.map((e) => (
+              <TableRow key={e.id}>
+                <TableCell className="w-full pl-4 whitespace-normal">
+                  <Line event={e} />
+                </TableCell>
+                <TableCell className="font-mono text-sm text-muted-foreground">{e.ip}</TableCell>
+                <TableCell className="pr-4 text-right text-muted-foreground">
+                  <When at={e.at} now={now} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className="divide-y rounded-xl border bg-card lg:hidden" aria-label={t("activity.title")}>
         {list.map((e) => (
           <li key={e.id} className="space-y-1 p-3">
             <Line event={e} />

@@ -48,12 +48,13 @@ phone-first card that stays a card on a desktop.
   HTML, one file per language and per whether sign-up is open, picked by the server: the `lang` cookie (`/?lang=fr`, the
   account page's language), else `Accept-Language`. The app keeps `/` for the signed in, a new instance's setup, a
   sign-in waiting for its second step and one the provider sent back with an error.
-- **Admin, desktop (≥ 1024 px)** — kipitidy's sidebar (Library, Shares, Activity, API tokens, then the accounts
-  pages: account, members, invites) and the page beside it, in tables using the width. The header shows the status:
-  active shares, files, space used and free on `/data`.
-- **Admin, phone (390×844)** — kipitidy's app shell with the sidebar in a sheet; tables become rows of cards (name,
+- **Admin, desktop (≥ 1024 px)** — kipitidy's sidebar: Library, Shares and Activity, then two groups that fold, Settings (API
+  tokens) and Admin (People, with the invites, and Audit log). Its foot shows the status (active shares, files, space
+  used and free on `/data`) and the person's menu, which opens the account page. Beside it the page, under a top bar with
+  its title and its main button, in tables using the width.
+- **Admin, phone (390×844)** — kipitidy's app shell: tabs for Library, Shares and Activity, the rest under More; tables become rows of cards (name,
   size, badges, a ⋯ menu); dialogs become bottom sheets (`responsive-sheet`).
-- **People** show in three places: the sidebar's account, the account page and the admins' *Members and invites*, with
+- **People** show in three places: the sidebar's account, the account page and the admins' *People*, with
   their picture at kipitid (`GET /api/social/people/{id}/picture?v=`, asked of kipitid for the signed-in; the browser
   keeps it), or the generated avatar, drawn from their id at kipitid (`avatarId`): the same in every app.
 - **Blocks** made at kipitid or in another app change nothing here: files, shares and activity are everyone's, the app
@@ -79,13 +80,13 @@ phone-first card that stays a card on a desktop.
   upload, off for a drop), "Email me when a download finishes" (off; not shown on a server without mail). Created, the
   dialog shows the link and the password, each with a copy button, and "Copy
   both" (two lines in the owner's language). The share's creator and the admins can open that card again from the
-  share's row while it is on; each view goes in the activity log.
+  share's menu while it is on; each view goes in the activity log.
 - **Shares** — tabs Active, Ended, All; each share: display name, file, state badge (Active, Ended with why: limit,
   expired, revoked, file deleted; Locked; File missing), downloads `n of m`, ends (relative, the date on hover or
-  focus), actions Copy link, Recap (visits, downloads, bytes sent, average speed, time sending, last download,
+  focus), a Copy link button, and a menu: Recap (visits, downloads, bytes sent, average speed, time sending, last download,
   downloads under way, and each file's downloads), Edit (its creator or an admin: name, password, downloads, end,
   "delete file", and to its creator the download emails; not once revoked or its files deleted),
-  Show link and password (a password share on, for its creator
+  Show the password, with the link (a password share on, for its creator
   or an admin) and Revoke. Locked shares are flagged in the sidebar count too.
 - **Activity** — newest first, 50 a page: time, share, what happened (download finished, share ended and why, wrong
   password, share locked, password seen and by whom, file uploaded, dropped, deleted, missing), and the IP for public

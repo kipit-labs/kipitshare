@@ -25,6 +25,8 @@ import { isLanguage, setLanguage } from "@/i18n";
 import { fetcher, pictureOf } from "@/lib/api";
 import { authQuery, signedOutPaths } from "@/lib/auth";
 
+import { AccountsLayout } from "./features/layout/TopBar";
+
 /** Signed out, a page load of / is the homepage (web/home.go): the sign-in page has an address of its own. */
 const paths = {
   signIn: "/login",
@@ -60,6 +62,7 @@ export function App() {
       usernames={false}
       agentScopes={{ read: t("agents.read"), write: t("agents.write") }}
       picture={pictureOf}
+      page={AccountsLayout}
       onLanguage={onLanguage}
     >
       <Screen />

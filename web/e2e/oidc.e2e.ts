@@ -22,11 +22,11 @@ test("a member signs in with kipitid, is admin by its groups, and signing out si
 
   await expect(home(page)).toBeVisible();
   // kipitid's admins sign in there with a second factor: the admin pages open at once.
-  await navTo(page, "Members and invites");
+  await navTo(page, "People");
   await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
 
   await page.goto("/settings");
-  await expect(page.getByLabel("Name")).toHaveValue("Ana");
+  await expect(page.getByRole("main").getByRole("group", { name: "Name" })).toContainText("Ana");
   await expect(page.getByText(/^You sign in with localhost:\d+: your password, passkeys and authenticator app are there\.$/)).toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   // kipitid sends the browser back to /, the homepage once signed out.
@@ -35,9 +35,9 @@ test("a member signs in with kipitid, is admin by its groups, and signing out si
   await signInAtProvider(page, email);
   // The same account, no longer admin: kipitid's groups decide at each sign-in.
   await expect(home(page)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Members and invites" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
   await openSettings(page);
-  await expect(page.getByLabel("Name")).toHaveValue("Ana");
+  await expect(page.getByRole("main").getByRole("group", { name: "Name" })).toContainText("Ana");
 });
 
 test("an account made before kipitid links to it with its password, once", async ({ page, account }) => {
@@ -94,7 +94,7 @@ test.describe("with kipitid the only way in", () => {
     await page.getByLabel("Email").fill(`e2e-${crypto.randomUUID()}@e2e.test`);
     await page.getByLabel("Name").fill("Ana");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByLabel("Name")).toHaveValue("Ana");
+    await expect(page.getByRole("main").getByRole("group", { name: "Name" })).toContainText("Ana");
     await expect(page).toHaveURL(/\/settings$/);
 
     await page.getByRole("button", { name: "Sign out", exact: true }).click();

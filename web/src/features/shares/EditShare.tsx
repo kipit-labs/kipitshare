@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kipit-labs/kipitidy/button";
 import { CheckboxField } from "@kipit-labs/kipitidy/checkbox-field";
@@ -12,7 +12,6 @@ import {
   ResponsiveSheetFooter,
   ResponsiveSheetHeader,
   ResponsiveSheetTitle,
-  ResponsiveSheetTrigger,
 } from "@kipit-labs/kipitidy/responsive-sheet";
 import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
 import { Switch } from "@kipit-labs/kipitidy/switch";
@@ -28,14 +27,12 @@ import { generatePassword } from "./password";
 const DAY = 86_400;
 const ENDS = ["keep", "1", "7", "30"] as const;
 
-/** The Edit dialog of a share, opened by trigger: its name, password, downloads, end, "delete file" and, to its
+/** The Edit dialog of a share, opened from its menu: its name, password, downloads, end, "delete file" and, to its
  * creator, the download emails. */
-export function EditShareDialog({ share, now, trigger }: { share: Share; now: Date; trigger: ReactNode }) {
+export function EditShareDialog({ share, now, open, onOpenChange }: { share: Share; now: Date; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   return (
-    <ResponsiveSheet open={open} onOpenChange={setOpen}>
-      <ResponsiveSheetTrigger asChild>{trigger}</ResponsiveSheetTrigger>
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
       <ResponsiveSheetContent className="max-h-[90svh]">
         <ResponsiveSheetHeader>
           <ResponsiveSheetTitle>{t("shares.edit.title", { name: share.name })}</ResponsiveSheetTitle>
@@ -43,7 +40,7 @@ export function EditShareDialog({ share, now, trigger }: { share: Share; now: Da
             {share.state === "ended" ? t("shares.edit.reopen") : t("shares.edit.description")}
           </ResponsiveSheetDescription>
         </ResponsiveSheetHeader>
-        {open && <EditForm share={share} now={now} onDone={() => setOpen(false)} />}
+        {open && <EditForm share={share} now={now} onDone={() => onOpenChange(false)} />}
       </ResponsiveSheetContent>
     </ResponsiveSheet>
   );

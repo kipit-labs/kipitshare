@@ -1,6 +1,6 @@
 import type { Browser, Page } from "@playwright/test";
 
-import { adminAPI, expect, navTo, offline, test, watch } from "./fixtures";
+import { adminAPI, expect, navTo, offline, shareMenu, test, watch } from "./fixtures";
 
 /** A file of the library, uploaded the way a script does; its name is the test's own. */
 async function upload(baseURL: string | undefined, name: string): Promise<string> {
@@ -85,7 +85,7 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await expect(item(admin, phone, name)).toContainText("1 of 3");
   await expect(item(admin, phone, name)).toContainText("Active");
   // The recap: one visit, one download of the file, what it sent.
-  await item(admin, phone, name).getByRole("button", { name: `Recap of ${name}` }).click();
+  await shareMenu(item(admin, phone, name), name, "Recap");
   const recap = admin.getByRole("dialog", { name: `${name}: recap` });
   await expect(recap.getByRole("term")).toHaveText(["Visits", "Downloads", "Sent", "Average speed", "Time sending", "Last download"]);
   await expect(recap.getByRole("definition").first()).toHaveText("1");
@@ -94,8 +94,9 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await expect(recap.getByRole("region", { name: "Files" }).getByRole("listitem")).toHaveText([new RegExp(`^${name.replaceAll(".", "\\.")}.* kB1 download$`)]);
   await admin.keyboard.press("Escape");
   await expect(recap).toBeHidden();
+  await expect(item(admin, phone, name).getByRole("button", { name: `Actions for ${name}` })).toBeFocused();
   // The owner gets the link and the password back, and the activity log says so.
-  await item(admin, phone, name).getByRole("button", { name: `Show the link and password of ${name}` }).click();
+  await shareMenu(item(admin, phone, name), name, "Show the password");
   const again = admin.getByRole("dialog", { name });
   await expect(again.getByText(password, { exact: true })).toBeVisible();
   await expect(again.getByRole("figure")).toContainText(`${link} Password: ${password}`);
@@ -104,12 +105,14 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await navTo(admin, "Activity");
   await expect(item(admin, phone, `Password of ${name} seen by `)).toBeVisible();
   await navTo(admin, "Shares");
-  await item(admin, phone, name).getByRole("button", { name: `Revoke ${name}` }).click();
+  await shareMenu(item(admin, phone, name), name, "Revoke");
   await admin.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
   await expect(item(admin, phone, name)).toBeHidden();
   await admin.getByRole("radio", { name: /^Ended/ }).click();
   await expect(item(admin, phone, name)).toContainText("Ended: revoked");
-  await expect(item(admin, phone, name).getByRole("button", { name: `Show the link and password of ${name}` })).toHaveCount(0);
+  await item(admin, phone, name).getByRole("button", { name: `Actions for ${name}` }).click();
+  await expect(admin.getByRole("menuitem")).toHaveText(["Recap"]);
+  await admin.keyboard.press("Escape");
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "This link doesn't work", level: 1 })).toBeVisible();
@@ -163,7 +166,7 @@ test("a share ended at its limit opens again once edited", async ({ admin, brows
   await navTo(admin, "Shares");
   await admin.getByRole("radio", { name: /^Ended/ }).click();
   await expect(item(admin, phone, name)).toContainText("Ended: limit reached");
-  await item(admin, phone, name).getByRole("button", { name: `Edit ${name}` }).click();
+  await shareMenu(item(admin, phone, name), name, "Edit");
   const dialog = admin.getByRole("dialog", { name: `Edit ${name}` });
   await expect(dialog.getByText("This share has ended.", { exact: false })).toBeVisible();
   await expect(dialog.getByRole("switch", { name: "Limit the downloads" })).toBeChecked();

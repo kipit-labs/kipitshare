@@ -28,7 +28,7 @@ test("pictures show on the account page and in the admins' people", async ({ adm
   await openSettings(admin);
   await expect.poll(() => shown(admin.getByRole("main"))).toBe(1);
   if (!phone) await expect.poll(() => shown(admin.getByRole("button", { name: /Admin/ }))).toBe(1); // the sidebar's
-  await navTo(admin, "Members and invites");
+  await navTo(admin, "People");
   await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
   await expect.poll(() => shown(admin.getByRole("main"))).toBeGreaterThan(0);
 });
@@ -42,8 +42,8 @@ test("a picture that can't be had leaves the generated avatar", async ({ page, a
   await expect.poll(() => shown(page.getByRole("main"))).toBe(0);
 });
 
-test("the generated avatar is drawn from the id at kipitid, not the one here", async ({ page, account: _ }) => {
-  const face = page.getByRole("main").getByRole("heading", { name: "Profile" }).locator("svg");
+test("the generated avatar is drawn from the id at kipitid, not the one here", async ({ page, account }) => {
+  const face = page.getByRole("main").getByText(account.name, { exact: true }).first().locator("../..").locator("svg");
   const faceOf = async (ids: object) => {
     await page.unroute("**/api/auth/state");
     await change(page, "**/api/auth/state", (s: { user: object }) => ({ ...s, user: { ...s.user, ...ids } }));

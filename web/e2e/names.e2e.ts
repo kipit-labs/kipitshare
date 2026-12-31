@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
-import { adminAPI, expect, test } from "./fixtures";
+import { adminAPI, expect, shareMenu, test } from "./fixtures";
 
 /** What is wider than its box: the page, or anything that scrolls or cuts without an ellipsis. */
 const tooWide = (page: Page) =>
@@ -94,12 +94,12 @@ test("long file names fit the screen", async ({ admin, page, baseURL, phone }, i
   await admin.goto("/shares");
   for (const name of [folder, ...names]) await expect(entry(name)).toBeVisible();
   expect(await tooWide(admin), "shares").toEqual([]);
-  for (const [button, title] of [
-    [`Recap of ${names[1]}`, `${names[1]}: recap`],
-    [`Edit ${names[1]}`, `Edit ${names[1]}`],
-    [`Revoke ${names[1]}`, `Revoke ${names[1]}?`],
+  for (const [action, title] of [
+    ["Recap", `${names[1]}: recap`],
+    ["Edit", `Edit ${names[1]}`],
+    ["Revoke", `Revoke ${names[1]}?`],
   ]) {
-    await entry(names[1]).getByRole("button", { name: button }).click();
+    await shareMenu(entry(names[1]), names[1], action);
     await dialogFits(title);
   }
 

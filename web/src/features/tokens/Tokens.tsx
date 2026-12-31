@@ -8,7 +8,6 @@ import { CopyField } from "@kipit-labs/kipitidy/copy-button";
 import { EmptyState } from "@kipit-labs/kipitidy/empty-state";
 import { FloatingInput } from "@kipit-labs/kipitidy/floating-input";
 import { Loading } from "@kipit-labs/kipitidy/loading";
-import { PageHeader } from "@kipit-labs/kipitidy/page-header";
 import {
   ResponsiveSheet,
   ResponsiveSheetContent,
@@ -18,89 +17,65 @@ import {
   ResponsiveSheetTitle,
   ResponsiveSheetTrigger,
 } from "@kipit-labs/kipitidy/responsive-sheet";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
+import { PageBody } from "@kipit-labs/kipitidy/top-bar";
 
+import { TopBar } from "@/features/layout/TopBar";
 import { api, type NewToken, type Token } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { When } from "@/lib/ago";
 
-/** The API tokens: scripts' keys to files, uploads, shares and the status. A table on desktops, cards on phones. */
+/** The API tokens: scripts' keys to files, uploads, shares and the status. */
 export function TokensPage() {
   const { t } = useTranslation();
   const tokens = useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
   const list = tokens.data ?? [];
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("tokens.title")} description={t("tokens.description")} actions={<NewTokenDialog />} />
-      {tokens.isPending ? (
-        <Loading />
-      ) : tokens.isError ? (
-        <div className="space-y-2">
-          <p>{errorMessage(tokens.error)}</p>
-          <Button variant="outline" onClick={() => tokens.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      ) : list.length === 0 ? (
-        <EmptyState icon={KeyRound} title={t("tokens.empty")} description={t("tokens.emptyDescription")} />
-      ) : (
-        <List list={list} now={new Date(tokens.dataUpdatedAt)} />
-      )}
-      <p className="text-sm text-muted-foreground">{t("tokens.scope")}</p>
-    </div>
+    <>
+      <TopBar crumbs={[{ label: t("tokens.title") }]} actions={<NewTokenDialog />} />
+      <PageBody className="max-w-3xl">
+        {tokens.isPending ? (
+          <Loading />
+        ) : tokens.isError ? (
+          <div className="space-y-2">
+            <p>{errorMessage(tokens.error)}</p>
+            <Button variant="outline" onClick={() => tokens.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        ) : list.length === 0 ? (
+          <EmptyState icon={KeyRound} title={t("tokens.empty")} description={t("tokens.emptyDescription")} />
+        ) : (
+          <List list={list} now={new Date(tokens.dataUpdatedAt)} />
+        )}
+        <p className="text-sm text-muted-foreground">{t("tokens.scope")}</p>
+      </PageBody>
+    </>
   );
 }
 
 function List({ list, now }: { list: Token[]; now: Date }) {
   const { t } = useTranslation();
   return (
-    <>
-      <Table className="hidden lg:table">
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("tokens.name")}</TableHead>
-            <TableHead>{t("tokens.createdBy")}</TableHead>
-            <TableHead>{t("tokens.created")}</TableHead>
-            <TableHead>{t("tokens.lastUsed")}</TableHead>
-            <TableHead className="text-right">{t("library.actions")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.map((tok) => (
-            <TableRow key={tok.id}>
-              <TableCell className="font-medium">{tok.name}</TableCell>
-              <TableCell>{tok.userName}</TableCell>
-              <TableCell>
-                <When at={tok.createdAt} now={now} />
-              </TableCell>
-              <TableCell>{tok.lastUsedAt ? <When at={tok.lastUsedAt} now={now} /> : t("tokens.never")}</TableCell>
-              <TableCell className="text-right">
-                <Revoke token={tok} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <ul className="divide-y rounded-lg border lg:hidden" aria-label={t("tokens.title")}>
-        {list.map((tok) => (
-          <li key={tok.id} className="flex items-start gap-2 p-3">
-            <div className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
-              <div className="truncate text-base font-medium text-foreground">{tok.name}</div>
-              <div>
-                {tok.userName}&emsp;<When at={tok.createdAt} now={now} />
-              </div>
-              <div>
+    <ul className="divide-y rounded-xl border bg-card" aria-label={t("tokens.title")}>
+      {list.map((tok) => (
+        <li key={tok.id} className="flex items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1 text-sm text-muted-foreground">
+            <div className="truncate text-base font-medium text-foreground">{tok.name}</div>
+            <div className="flex flex-wrap gap-x-4">
+              <span>
+                {t("tokens.created")}: {tok.userName}, <When at={tok.createdAt} now={now} />
+              </span>
+              <span>
                 {t("tokens.lastUsed")}: {tok.lastUsedAt ? <When at={tok.lastUsedAt} now={now} /> : t("tokens.never")}
-              </div>
+              </span>
             </div>
-            <Revoke token={tok} />
-          </li>
-        ))}
-      </ul>
-    </>
+          </div>
+          <Revoke token={tok} />
+        </li>
+      ))}
+    </ul>
   );
 }
-
 
 function Revoke({ token }: { token: Token }) {
   const { t } = useTranslation();

@@ -2,7 +2,7 @@ import { expect, home, inviteLink, mainNav, navTo, openSettings, PASSWORD, test 
 
 test("a member joins through an invite, signs out and back in", async ({ page, account }) => {
   await openSettings(page);
-  await expect(page.getByLabel("Name")).toHaveValue(account.name);
+  await expect(page.getByRole("main").getByRole("group", { name: "Name" })).toContainText(account.name);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
@@ -34,12 +34,12 @@ test("an invite link works once", async ({ page, baseURL }) => {
 
 // A member has no admin pages: not in the nav, and the address leads back to the account page.
 test("the admin pages are the admin's", async ({ page, account: _, admin }) => {
-  await expect(page.getByRole("link", { name: "Members and invites" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
   await expect(mainNav(page)).toBeVisible();
 
   await admin.goto("/");
-  await navTo(admin, "Members and invites");
+  await navTo(admin, "People");
   await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
 });

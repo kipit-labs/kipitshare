@@ -8,7 +8,6 @@
   },
   "nav": {
     "user": "{{name}}, account menu",
-    "userAccount": "Account",
     "signOut": "Sign out",
     "main": "Main",
     "skip": "Skip to content",
@@ -17,11 +16,20 @@
     "shares": "Shares",
     "activity": "Activity",
     "tokens": "API tokens",
-    "accounts": "Accounts",
-    "settings": "Account",
-    "admin": "Members and invites",
+    "settings": "Settings",
+    "admin": "Admin",
     "locked_one": "{{count}} locked",
-    "locked_other": "{{count}} locked"
+    "locked_other": "{{count}} locked",
+    "account": "Account",
+    "people": "People",
+    "audit": "Audit log",
+    "sidebar": "Show or hide the sidebar"
+  },
+  "theme": {
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
   },
   "library": {
     "view": "View",
@@ -31,7 +39,6 @@
     "files": "Files",
     "actionsFor": "Actions for {{name}}",
     "title": "Library",
-    "description": "The files that can be shared: uploaded here, or copied into /data/library on the volume.",
     "empty": "No files yet",
     "emptyDescription": "Uploads and dropped files will show here.",
     "upload": "Upload",
@@ -88,8 +95,6 @@
   },
   "shares": {
     "title": "Shares",
-    "description": "Each share is a link to one file or several, with its own password, downloads and end date.",
-    "empty": "No shares yet",
     "emptyDescription": "Share a file from the library to send someone a link.",
     "new": "New share",
     "newDescription": "A link to one file or several, with its own password, downloads and end date.",
@@ -115,10 +120,10 @@
     "create": "Create share",
     "createFailed": "Couldn't create the share",
     "created": "Share created",
-    "createdDescription": "Send the link and the password, ideally in two messages. Their row's key button shows them again while the share is on.",
+    "createdDescription": "Send the link and the password, ideally in two messages. The share's menu shows them again while the share is on.",
     "createdNoPassword": "Anyone with the link can download the file.",
     "link": "Link",
-    "copyLink": "Copy the link of {{name}}",
+    "copyLink": "Copy link to {{name}}",
     "copyPassword": "Copy the password",
     "copyBoth": "Copy both",
     "copiedBoth": "Copied",
@@ -172,7 +177,7 @@
     "fileKept": "Kept",
     "lockedOne": "“{{name}}” is locked after too many wrong passwords: its link no longer works. Revoke it and make a new share if they still need the file.",
     "againDescription": "Send the link and the password, ideally in two messages.",
-    "showPassword": "Show the link and password of {{name}}",
+    "showPassword": "Show the password",
     "what": "What to share",
     "pickFiles": "Files",
     "pickFolder": "A folder",
@@ -186,7 +191,7 @@
     "nFiles_one": "{{count}} file",
     "nFiles_other": "{{count}} files",
     "recap": {
-      "open": "Recap of {{name}}",
+      "menu": "Recap",
       "title": "{{name}}: recap",
       "description": "What its recipients did with it. A download counts once a recipient has every byte of the file.",
       "visits": "Visits",
@@ -202,7 +207,7 @@
       "files": "Files"
     },
     "edit": {
-      "open": "Edit {{name}}",
+      "menu": "Edit",
       "title": "Edit {{name}}",
       "description": "Its link stays the same. What you leave as it is keeps its value.",
       "reopen": "This share has ended. Allow more downloads or give it a new end to open its link again.",
@@ -217,11 +222,12 @@
       "inDays_one": "In {{count}} day",
       "inDays_other": "In {{count}} days",
       "save": "Save"
-    }
+    },
+    "copy": "Copy link",
+    "actionsFor": "Actions for {{name}}"
   },
   "activity": {
     "title": "Activity",
-    "description": "Downloads, shares ending, wrong passwords and files coming and going.",
     "empty": "Nothing happened yet",
     "emptyDescription": "What happens to files and shares will be listed here.",
     "event": "Event",
@@ -251,7 +257,6 @@
   },
   "tokens": {
     "title": "API tokens",
-    "description": "Tokens let scripts upload files and make shares, without access to accounts.",
     "empty": "No tokens yet",
     "emptyDescription": "Create one for a script that uploads files or makes shares.",
     "new": "New token",
@@ -263,7 +268,6 @@
     "made": "Token created",
     "madeDescription": "Copy it now: it is shown only this once. Scripts send it as Authorization: Bearer <token>.",
     "copy": "Copy the token",
-    "createdBy": "Created by",
     "created": "Created",
     "lastUsed": "Last used",
     "never": "Never",
