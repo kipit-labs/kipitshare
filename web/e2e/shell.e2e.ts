@@ -4,7 +4,7 @@ import { adminAPI, expect, home, mainNav, navTo, test } from "./fixtures";
 // pages under More. Each page names the tab and takes the focus to its heading.
 test("the shell leads to every page in both layouts", async ({ page, account: _, phone }) => {
   await expect(home(page)).toBeVisible();
-  await expect(page).toHaveTitle("Library · kipitshare");
+  await expect(page).toHaveTitle("Library");
   await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
   const tabs = mainNav(page).getByRole("link");
   if (phone) {
@@ -22,7 +22,7 @@ test("the shell leads to every page in both layouts", async ({ page, account: _,
     await navTo(page, name);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeFocused();
     await expect(page.getByText(empty)).toBeVisible();
-    await expect(page).toHaveTitle(`${name} · kipitshare`);
+    await expect(page).toHaveTitle(`${name}`);
     if (!phone) await expect(mainNav(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
   }
   await navTo(page, "Account");
@@ -42,7 +42,7 @@ test("back and forward move the focus and the tab's name, a dialog keeps its own
   await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeFocused();
   await page.goBack();
   await expect(tokens).toBeFocused();
-  await expect(page).toHaveTitle("API tokens · kipitshare");
+  await expect(page).toHaveTitle("API tokens");
 
   await page.getByRole("button", { name: "New token" }).click();
   await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused();
@@ -51,7 +51,7 @@ test("back and forward move the focus and the tab's name, a dialog keeps its own
 
   await page.goForward();
   await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeFocused();
-  await expect(page).toHaveTitle("Activity · kipitshare");
+  await expect(page).toHaveTitle("Activity");
 });
 
 // A page opened from a scrolled one shows its top, and so does a folder of the library; back and a reload return to where
@@ -94,7 +94,7 @@ test("the admin's page takes the focus and names the tab", async ({ admin }) => 
   await admin.goto("/");
   await navTo(admin, "Members and invites");
   await expect(admin.getByRole("heading", { name: "People", level: 1 })).toBeFocused();
-  await expect(admin).toHaveTitle("Members and invites · kipitshare");
+  await expect(admin).toHaveTitle("Members and invites");
   await admin.getByRole("link", { name: "Invite someone" }).click();
   await expect(admin).toHaveURL("/admin/invites");
   await expect(admin.getByRole("heading", { name: "People" })).toBeHidden();
@@ -118,10 +118,10 @@ test("the app speaks French", async ({ page, account: _ }) => {
   await expect(page.getByRole("heading", { name: "Compte", level: 1 })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Bibliothèque", level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle("Bibliothèque · kipitshare");
+  await expect(page).toHaveTitle("Bibliothèque");
   await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Partages", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Partages", level: 1 })).toBeFocused();
-  await expect(page).toHaveTitle("Partages · kipitshare");
+  await expect(page).toHaveTitle("Partages");
 });
 
 // The sidebar, on phones the More panel, says which release runs and who is signed in, whose menu signs out.
