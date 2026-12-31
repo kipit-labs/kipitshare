@@ -65,7 +65,7 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await expect(card.getByRole("term")).toHaveText(["Size", "Downloads left", "Available until"]);
   await expect(card.getByRole("definition").first()).toHaveText("1.5 kB");
   await expect(card.getByRole("definition").nth(1)).toHaveText("3");
-  await expect(page).toHaveTitle(`${name} · kipitshare`);
+  await expect(page).toHaveTitle(name);
   const pw = page.getByLabel("Password", { exact: true });
   await pw.fill("not it");
   await page.getByRole("button", { name: "Download" }).click();
@@ -108,7 +108,7 @@ test("a file shared with a password is downloaded, counted and revoked", async (
   await admin.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
   await expect(item(admin, phone, name)).toBeHidden();
   await admin.getByRole("radio", { name: /^Ended/ }).click();
-  await expect(item(admin, phone, name)).toContainText("Ended · revoked");
+  await expect(item(admin, phone, name)).toContainText("Ended: revoked");
   await expect(item(admin, phone, name).getByRole("button", { name: `Show the link and password of ${name}` })).toHaveCount(0);
 
   await page.reload();
@@ -162,7 +162,7 @@ test("a share ended at its limit opens again once edited", async ({ admin, brows
   await admin.goto("/");
   await navTo(admin, "Shares");
   await admin.getByRole("radio", { name: /^Ended/ }).click();
-  await expect(item(admin, phone, name)).toContainText("Ended · limit reached");
+  await expect(item(admin, phone, name)).toContainText("Ended: limit reached");
   await item(admin, phone, name).getByRole("button", { name: `Edit ${name}` }).click();
   const dialog = admin.getByRole("dialog", { name: `Edit ${name}` });
   await expect(dialog.getByText("This share has ended.", { exact: false })).toBeVisible();

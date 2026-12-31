@@ -87,7 +87,7 @@ function List({ list, now }: { list: Token[]; now: Date }) {
             <div className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
               <div className="truncate text-base font-medium text-foreground">{tok.name}</div>
               <div>
-                {tok.userName} · <When at={tok.createdAt} now={now} />
+                {tok.userName}&emsp;<When at={tok.createdAt} now={now} />
               </div>
               <div>
                 {t("tokens.lastUsed")}: {tok.lastUsedAt ? <When at={tok.lastUsedAt} now={now} /> : t("tokens.never")}

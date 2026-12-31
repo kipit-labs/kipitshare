@@ -34,7 +34,7 @@ export function LibraryPage() {
     ? [
         t("library.summary", { count: list.length, size: bytes(list.reduce((n, f) => n + f.size, 0)) }),
         ...(missing ? [t("library.missingCount", { count: missing })] : []),
-      ].join(" · ")
+      ].join("\u2003")
     : t("library.description");
 
   return (

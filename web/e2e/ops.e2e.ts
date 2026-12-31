@@ -67,7 +67,7 @@ test("the nav flags locked shares and shows the status", async ({ admin, phone }
   await expect(mainNav(admin).getByRole("link", { name: /^Shares.*\(2 locked\)$/ })).toBeVisible();
   if (phone) await mainNav(admin).getByRole("button", { name: "More" }).click();
   const status = admin.getByRole("status").filter({ hasText: "active shares" });
-  await expect(status).toContainText("3 active shares · 12 files");
+  await expect(status).toContainText("3 active shares 12 files");
   await expect(status).toContainText("41.2 GB used, 812 GB free");
   if (phone) await admin.keyboard.press("Escape");
 
@@ -75,6 +75,6 @@ test("the nav flags locked shares and shows the status", async ({ admin, phone }
   await admin.reload();
   await expect(mainNav(admin).getByRole("link", { name: "Shares", exact: true })).toBeVisible();
   if (phone) await mainNav(admin).getByRole("button", { name: "More" }).click();
-  await expect(admin.getByRole("status").filter({ hasText: / active shares? · \d+ files?/ })).toBeVisible();
+  await expect(admin.getByRole("status").filter({ hasText: / active shares?\s\d+ files?/ })).toBeVisible();
   await expect(admin.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
 });

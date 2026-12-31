@@ -183,7 +183,7 @@ function ShareForm({
                 description={t("shares.folderHint")}
                 value={folder}
                 onValueChange={setFolder}
-                options={folders(choices).map((d) => ({ value: d, label: `${d} · ${t("shares.nFiles", { count: inFolder(choices, d).length })}` }))}
+                options={folders(choices).map((d) => ({ value: d, label: `${d} (${t("shares.nFiles", { count: inFolder(choices, d).length })})` }))}
               />
             ) : (
               <>

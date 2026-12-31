@@ -54,7 +54,7 @@ test("a folder copied into the library is shared and downloaded whole or file by
   await entry(folder).getByRole("button", { name: `Share ${folder}` }).click();
   const fromRow = admin.getByRole("dialog", { name: "New share" });
   await expect(fromRow).toContainText(folder);
-  await expect(fromRow.getByText("2 files · 2 kB")).toBeVisible();
+  await expect(fromRow.getByText("2 files, 2 kB")).toBeVisible();
   await expect(fromRow.getByRole("radio", { name: "A folder" })).toHaveCount(0);
   await admin.keyboard.press("Escape");
   await expect(fromRow).toBeHidden();
@@ -72,7 +72,7 @@ test("a folder copied into the library is shared and downloaded whole or file by
   const actions = admin.getByRole("button", { name: `Actions for ${folder}`, exact: true });
   await actions.click();
   await admin.getByRole("menuitem", { name: "Share" }).click();
-  await expect(fromRow.getByText("2 files · 2 kB")).toBeVisible();
+  await expect(fromRow.getByText("2 files, 2 kB")).toBeVisible();
   await admin.keyboard.press("Escape");
   await expect(fromRow).toBeHidden();
   await expect(actions).toBeFocused();
@@ -95,8 +95,8 @@ test("a folder copied into the library is shared and downloaded whole or file by
   const dialog = admin.getByRole("dialog", { name: "New share" });
   await dialog.getByRole("radio", { name: "A folder" }).click();
   await dialog.getByRole("combobox", { name: "Folder" }).click();
-  await admin.getByRole("option", { name: `${folder} · 2 files` }).click();
-  await expect(dialog.getByText("2 files · 2 kB")).toBeVisible();
+  await admin.getByRole("option", { name: `${folder} (2 files)` }).click();
+  await expect(dialog.getByText("2 files, 2 kB")).toBeVisible();
   await expect(dialog.getByLabel("Display name")).toHaveAttribute("placeholder", folder);
   await expect(dialog.getByRole("checkbox", { name: "Delete the file when the share ends" })).not.toBeChecked();
   await dialog.getByRole("switch", { name: "Ask for a password" }).click();
@@ -153,7 +153,7 @@ test("files picked one by one make one share", async ({ admin, baseURL, phone },
   await expect(group.getByRole("checkbox")).toHaveCount(2);
   await group.getByRole("checkbox", { name: `${tag}-b.txt` }).check();
   await group.getByRole("checkbox", { name: `${tag}-a.txt` }).check();
-  await expect(dialog.getByText("2 files · 200 B")).toBeVisible();
+  await expect(dialog.getByText("2 files, 200 B")).toBeVisible();
   await dialog.getByLabel("Display name").fill(tag);
   await dialog.getByRole("button", { name: "Create share" }).click();
   await admin.getByRole("dialog", { name: "Share created" }).getByRole("button", { name: "Done" }).click();
