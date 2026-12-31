@@ -51,6 +51,8 @@ test("the activity log shows a download", async ({ admin, baseURL, phone }, info
   await recipient.dispose();
 
   await admin.goto("/");
+  // Phones show the counts as an icon and a number, named for screen readers.
+  if (phone) await expect(item(admin, phone, name)).toContainText(/1 share.*1 download/);
   await navTo(admin, "Activity");
   await expect(admin.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
   await expect(item(admin, phone, `${name} downloaded`)).toContainText(ip);

@@ -1,4 +1,4 @@
-import { ChevronRight, Folder, Share2 } from "lucide-react";
+import { ChevronRight, Download, Folder, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Badge } from "@kipit-labs/kipitidy/badge";
@@ -6,6 +6,7 @@ import { Button } from "@kipit-labs/kipitidy/button";
 import { FileName } from "@kipit-labs/kipitidy/file-name";
 import type { FileView } from "@kipit-labs/kipitidy/file-view";
 import { IconTile } from "@kipit-labs/kipitidy/icon-tile";
+import { Meta, MetaItem } from "@kipit-labs/kipitidy/meta";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 
 import type { LibraryFile } from "@/lib/api";
@@ -73,9 +74,10 @@ export function Files({ list, filter, as, bytes }: { list: LibraryFile[]; filter
                     <div className="truncate font-medium" title={d.name}>
                       {d.name}
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      {t("library.folderCount", { count: d.files })}&emsp;{bytes(d.size)}
-                    </div>
+                    <Meta className="text-sm">
+                      <MetaItem>{t("library.folderCount", { count: d.files })}</MetaItem>
+                      <MetaItem>{bytes(d.size)}</MetaItem>
+                    </Meta>
                   </div>
                 </Link>
                 <ShareButton folder={d.path} />
@@ -196,12 +198,23 @@ function FileItem({ file: f, where, bytes }: { file: LibraryFile; where?: string
       <div className="min-w-0 flex-1">
         <FileName name={split(f.path).name} className="font-medium" />
         {where && <Where path={where} />}
-        <div className="text-sm text-muted-foreground">
-          {bytes(f.size)}&emsp;{t(`library.from.${f.origin}`)}
-          {f.shares > 0 && <>&emsp;{t("library.sharesCount", { count: f.shares })}</>}
-          {f.downloads > 0 && <>&emsp;{t("shares.nDownloads", { count: f.downloads })}</>}
-          {f.missingAt && <span className="font-semibold text-destructive">&emsp;{t("library.missing")}</span>}
-        </div>
+        <Meta className="text-sm tabular-nums">
+          <MetaItem>{bytes(f.size)}</MetaItem>
+          {f.origin !== "upload" && <MetaItem>{t(`library.from.${f.origin}`)}</MetaItem>}
+          {f.shares > 0 && (
+            <MetaItem icon={Share2}>
+              <span aria-hidden>{f.shares}</span>
+              <span className="sr-only">{t("library.sharesCount", { count: f.shares })}</span>
+            </MetaItem>
+          )}
+          {f.downloads > 0 && (
+            <MetaItem icon={Download}>
+              <span aria-hidden>{f.downloads}</span>
+              <span className="sr-only">{t("shares.nDownloads", { count: f.downloads })}</span>
+            </MetaItem>
+          )}
+          {f.missingAt && <MetaItem className="font-semibold text-destructive">{t("library.missing")}</MetaItem>}
+        </Meta>
       </div>
       <ShareButton file={f} />
       <Delete file={f} />
