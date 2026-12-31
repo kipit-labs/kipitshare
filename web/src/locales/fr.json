@@ -326,6 +326,7 @@
     "install": "Installer kipitshare",
     "starting": "La démo se prépare…",
     "failed": "La démo n'a pas pu démarrer : {{error}}",
+    "stuck": "ce navigateur est resté bloqué sur une visite précédente. Quittez-le, rouvrez-le et revenez.",
     "unsupported": "cette fenêtre n'autorise pas les service workers. Essayez hors navigation privée.",
     "open": "Ouvrir le lien comme le destinataire",
     "openLabel": "Ouvrir le lien de {{name}} comme le destinataire",

@@ -40,6 +40,12 @@ test("shows how far it is while it downloads, and says when it can't start", asy
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible({ timeout: 30_000 });
 });
 
+test("says so when the browser never gives it its service worker", async ({ page }) => {
+  await page.addInitScript(() => (navigator.serviceWorker.register = () => new Promise(() => {})));
+  await page.goto("?lang=en");
+  await expect(page.getByText("The demo couldn't start: this browser is stuck")).toBeVisible({ timeout: 25_000 });
+});
+
 test("a file uploaded is shared, opened as its recipient would, and downloaded whole", async ({ page }, info) => {
   await page.goto("?lang=en");
   // On the disk, as a visitor's, and in several chunks, no two alike.
