@@ -267,6 +267,8 @@ web/
   download/          the download page: its own entry and Vite config, base /d/
 ```
 
+- **The demo** (`src/demo`, on the website) is the admin app on the real server, built for WebAssembly, in a worker of the
+  visitor's tab. Its service worker hands a share's page to the open tab that has the share.
 - **Two bundles.** `vite.config.ts` builds the admin app into `web/dist/admin`; `vite.download.config.ts` builds the
   download page into `web/dist/download` with base `/d/`, so its assets are `/d/assets/*`. The public listener embeds
   and serves the download bundle only: the admin app's code never reaches a stranger. The download bundle stays under
@@ -307,7 +309,8 @@ web/
 
 ### Stack
 - Go 1.26, `net/http` ServeMux patterns, `log/slog`, `os.Root`; `golang.org/x/crypto` for argon2id and autocert.
-- SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations.
+- SQLite via `modernc.org/sqlite` (no CGO), bun queries, goose migrations. The website's demo, the server built for the browser, takes
+  `github.com/ncruces/go-sqlite3` instead (`driver_js.go`): modernc's doesn't build there.
 - Accounts, sessions, invites, passkeys, mail: `kipitid/accounts` with `accountshttp`; kipitid sign-in:
   `kipitid/client`.
 - React 19 + Vite + TypeScript, Tailwind v4, `@kipit-labs/kipitidy` imported per file, `@kipit-labs/accounts` for

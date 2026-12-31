@@ -33,7 +33,10 @@
     "download",
     "vite.config.ts",
     "vite.download.config.ts",
+    "vite.demo.config.ts",
+    "vite.demo.download.config.ts",
     "e2e",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.demo.config.ts"
   ]
 }

@@ -3,14 +3,10 @@
 package web
 
 import (
-	"embed"
 	"io/fs"
 	"net/http"
 	"strings"
 )
-
-//go:embed all:dist
-var distFS embed.FS
 
 func sub(dir string) fs.FS {
 	f, err := fs.Sub(distFS, "dist/"+dir)

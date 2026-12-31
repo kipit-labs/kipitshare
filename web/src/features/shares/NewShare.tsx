@@ -22,6 +22,7 @@ import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
 import { FloatingSelect } from "@kipit-labs/kipitidy/floating-select";
 import { Switch } from "@kipit-labs/kipitidy/switch";
 
+import { OpenShare } from "@/demo/OpenShare";
 import { api, type LibraryFile, type Share } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
@@ -370,6 +371,7 @@ function Created({ share, password, again, onDone }: { share: Share; password: s
         <div className="space-y-1.5">
           <p className="text-sm text-muted-foreground">{t("shares.link")}</p>
           <CopyField value={share.url} label={t("shares.copyLink", { name: share.name })} />
+          {import.meta.env.MODE === "demo" && <OpenShare share={share} labelled />}
         </div>
         {password && (
           <>

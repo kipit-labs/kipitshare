@@ -14,6 +14,7 @@ import { Segmented, SegmentedItem } from "@kipit-labs/kipitidy/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@kipit-labs/kipitidy/table";
 import { Tip } from "@kipit-labs/kipitidy/tooltip";
 
+import { OpenShare } from "@/demo/OpenShare";
 import { api, isAdmin, type Share } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
@@ -116,6 +117,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
                 <Ends share={s} now={now} />
               </TableCell>
               <TableCell className="text-right whitespace-nowrap">
+                {import.meta.env.MODE === "demo" && <OpenShare share={s} />}
                 <Actions share={s} now={now} />
               </TableCell>
             </TableRow>
@@ -137,6 +139,7 @@ function List({ list, now }: { list: Share[]; now: Date }) {
               <Downloads share={s} />
               <Ends share={s} now={now} />
             </div>
+            {import.meta.env.MODE === "demo" && <OpenShare share={s} labelled />}
           </li>
         ))}
       </ul>
