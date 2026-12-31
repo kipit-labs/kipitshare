@@ -105,3 +105,9 @@ test("a file too big for the tab is refused, and says why", async ({ page }) => 
   });
   await expect(page.getByText("Too big for this demo")).toBeVisible();
 });
+
+test("the account offers no passkey, and says why", async ({ page }) => {
+  await page.goto("settings");
+  await expect(page.getByText("Not in the demo: a passkey would stay")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Add a passkey" })).toBeDisabled();
+});
