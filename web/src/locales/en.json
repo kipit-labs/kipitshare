@@ -308,6 +308,7 @@
     "install": "Install kipitshare",
     "starting": "Getting the demo ready…",
     "failed": "The demo couldn't start: {{error}}",
+    "stuck": "this browser is stuck on an earlier visit. Quit it, open it again and come back.",
     "unsupported": "this browser window doesn't allow service workers. Try outside private browsing.",
     "open": "Open the link as the recipient",
     "openLabel": "Open the link of {{name}} as the recipient",
